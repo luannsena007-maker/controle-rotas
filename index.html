@@ -117,7 +117,7 @@ dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o din
 cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
 trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
 let db=null,uid=null,base=null,sample=null;
-let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='';
+let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false;
 let pags={},nfOpen=false,abExp=false,menuOpen=false,swap=false,abast=[],A=null,empresas=[],rotas=[],cfg={...DEF_CFG},loaded={e:false,r:false},offline=false;
 let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
 const chain={};
@@ -181,8 +181,8 @@ function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFini
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');return f}
 function render(){
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
- const v=authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
- {const t=document.getElementById('tabs');if(t)t.style.display=authView?'none':''}
+ const v=lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
+ {const t=document.getElementById('tabs');if(t)t.style.display=(authView||lockView)?'none':''}
  $('#app').innerHTML=v();}
 function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
 function header(t,back){return`<div class="row" style="margin-bottom:4px">${back?`<a href="#${back}" class="btn2" aria-label="Voltar" style="width:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>`:''}<h1 style="flex:1">${t}</h1></div>`}
@@ -452,6 +452,7 @@ function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>
  <div class="card col" id="impBox"><b>Cópia completa (backup)</b><div class="small">Baixa um arquivo com tudo (empresas, rotas, combustível e pagamentos). Para trazer dados de outro aparelho ou da versão antiga, use "Restaurar".</div>
  <div class="row" style="gap:8px"><button class="btn2" data-act="baixarJson" style="flex:1">Baixar cópia</button><label class="btn2" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurar<input type="file" id="restFile" accept=".json,application/json" style="display:none"></label></div><div class="small" id="impMsg">${esc(restNote)}</div></div>
  <div class="card col"><b>Cópia de segurança</b><div class="small">Copia todas as rotas e empresas em formato de planilha (CSV) para colar onde quiser.</div><button class="btn2" data-act="exportar">Copiar rotas (CSV)</button><div id="expMsg" class="small"></div></div>
+ <div class="card col"><b>Entrar com a digital</b>${bioOk?(ls.get(bioKey())?`<div class="small">Ativada neste aparelho: ao abrir o app (ou voltar depois de 3 minutos fora), ele pede a digital.</div><button class="btn2" data-act="bioDesativar">Desativar neste aparelho</button>`:`<div class="small">Use a digital (ou o desbloqueio do celular) para abrir o app, sem digitar a senha. Vale só para este aparelho.</div><button class="btn2" data-act="bioAtivar">Ativar digital neste aparelho</button>`):`<div class="small">Este aparelho ou navegador não tem leitor de digital disponível.</div>`}<div class="small">${esc(bioNote)}</div></div>
  <div class="card col"><b>Conta</b><div class="small">Conectado como ${esc(userEmail||'')}</div><button class="btn2" data-act="sair">Sair da conta</button></div>`}
 // ---------- ROUTING
 function route(){const h=(location.hash||'#inicio').slice(1);
@@ -573,8 +574,12 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='anMais'){anMais=!anMais;render();return}
  if(a==='importar'){importar();return}
  if(a==='baixarJson'){baixarJson();return}
- if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
+ if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
  if(a==='login'||a==='cadastro'||a==='esqueci'){authAct(a);return}
+ if(a==='bioAtivar'){bioAtivar();return}
+ if(a==='bioDesativar'){ls.rm(bioKey());bioNote='Digital desativada neste aparelho.';render();return}
+ if(a==='bioUnlock'){bioUnlock();return}
+ if(a==='bioSenha'){ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload());return}
  if(a==='jaConfirmei'||a==='reenviar'||a==='sairVerif'){verifAct(a);return}
  if(a==='authModo'){authModo=b.dataset.v;authMsg='';render();return}
  if(a==='hPer'){hPer=v;hLim=50;render();return}
@@ -616,7 +621,24 @@ async function colar(){const t=$('#colarTxt').value.trim();const msg=$('#colarMs
 // ---------- BOOT
 const c0=ls.get('cfg');if(c0)cfg={...cfg,...c0};
 route();
-let restNote='';
+let restNote='',lockMsg='',hiddenAt=0,bioNote='';
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const rnd=()=>crypto.getRandomValues(new Uint8Array(32));
+const bioKey=()=>'bio-'+uid;
+try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
+function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
+ <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
+ <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>
+ <div class="small" role="status">${esc(lockMsg)}</div>
+ <button class="link" data-act="bioSenha">Entrar com e-mail e senha</button></div>`}
+async function bioAtivar(){try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Controle de Rotas'},user:{id:new TextEncoder().encode(uid),name:userEmail||'usuario',displayName:userEmail||'usuario'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+ ls.set(bioKey(),b64(c.rawId));bioNote='Digital ativada neste aparelho. Na próxima vez que abrir o app, ele vai pedir a digital.'}catch(e){bioNote=e&&e.name==='NotAllowedError'?'Cancelado.':'Não foi possível ativar neste aparelho.'}render()}
+async function bioUnlock(){const id=ls.get(bioKey());if(!id){lockView=false;render();return}
+ try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb64(id)}],userVerification:'required',timeout:60000}});lockView=false;lockMsg='';render()}
+ catch(e){lockMsg=e&&e.name==='NotAllowedError'?'Não reconhecido ou cancelado. Toque para tentar de novo.':'A digital não funcionou. Entre com e-mail e senha.';render()}}
+function bioLockIfNeeded(){if(uid&&ls.get(bioKey())&&bioOk!==null){lockView=true;render();setTimeout(bioUnlock,300)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>3*60*1000&&!authView){bioLockIfNeeded()}});
 const AUTH_ERR={'auth/invalid-email':'E-mail inválido.','auth/missing-password':'Digite a senha.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use "Entrar".','auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem internet. Conecte e tente de novo.'};
 function vVerif(){return`<div class="col" style="gap:14px;padding-top:24px"><div><div style="font:600 24px 'Space Grotesk',sans-serif">Confirme seu e-mail</div></div>
  <div class="card col"><div>Enviamos um link de confirmação para <b>${esc(userEmail)}</b>. Abra o e-mail, toque no link e depois volte aqui.</div><div class="small">Não chegou? Veja a caixa de spam ou lixo eletrônico.</div>
@@ -677,6 +699,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='restFile'&&ev.target.
   entrar(u)});
  window.entrar=u=>{const was=authView;authView=false;authMsg='';authModo='entrar';
   if(!started){started=true;startData(fs,u.uid)}
+  if(!was&&ls.get('bio-'+u.uid)){bioLockIfNeeded();return}
   if(was){location.hash='#inicio';render()}};
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
