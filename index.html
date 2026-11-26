@@ -575,6 +575,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='baixarJson'){baixarJson();return}
  if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
  if(a==='login'||a==='cadastro'||a==='esqueci'){authAct(a);return}
+ if(a==='jaConfirmei'||a==='reenviar'||a==='sairVerif'){verifAct(a);return}
  if(a==='authModo'){authModo=b.dataset.v;authMsg='';render();return}
  if(a==='hPer'){hPer=v;hLim=50;render();return}
  if(a==='hMais'){hMais=true;render();return}
@@ -617,7 +618,13 @@ const c0=ls.get('cfg');if(c0)cfg={...cfg,...c0};
 route();
 let restNote='';
 const AUTH_ERR={'auth/invalid-email':'E-mail inválido.','auth/missing-password':'Digite a senha.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use "Entrar".','auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem internet. Conecte e tente de novo.'};
-function vLogin(){const m=authModo;const t={entrar:'Entrar',cadastro:'Criar conta',esqueci:'Recuperar senha'}[m];
+function vVerif(){return`<div class="col" style="gap:14px;padding-top:24px"><div><div style="font:600 24px 'Space Grotesk',sans-serif">Confirme seu e-mail</div></div>
+ <div class="card col"><div>Enviamos um link de confirmação para <b>${esc(userEmail)}</b>. Abra o e-mail, toque no link e depois volte aqui.</div><div class="small">Não chegou? Veja a caixa de spam ou lixo eletrônico.</div>
+ <button class="btn" data-act="jaConfirmei" ${authBusy?'disabled':''}>Já confirmei</button>
+ <button class="btn2" data-act="reenviar" ${authBusy?'disabled':''}>Enviar o e-mail de novo</button>
+ <div class="small" id="auMsg" role="status">${esc(authMsg)}</div></div>
+ <div class="col" style="align-items:center"><button class="link" data-act="sairVerif">Usar outro e-mail</button></div></div>`}
+function vLogin(){if(authModo==='verificar')return vVerif();const m=authModo;const t={entrar:'Entrar',cadastro:'Criar conta',esqueci:'Recuperar senha'}[m];
  return`<div class="col" style="gap:14px;padding-top:24px"><div><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Lucro, rotas e pagamentos do entregador.</div></div>
  <div class="card col"><b>${t}</b>
  <label class="f">E-mail<input type="email" id="auEmail" autocomplete="email" inputmode="email"></label>
@@ -631,10 +638,17 @@ async function authAct(a){const em=($('#auEmail')||{}).value?.trim()||'',s=($('#
  if(a==='cadastro'){if(s.length<8){authMsg='A senha precisa ter pelo menos 8 caracteres.';render();$('#auEmail').value=em;return}if(s!==s2){authMsg='As senhas não são iguais.';render();$('#auEmail').value=em;return}}
  authBusy=true;authMsg='Aguarde…';render();$('#auEmail').value=em;
  try{if(a==='login')await au.signInWithEmailAndPassword(em,s);
-  else if(a==='cadastro'){await au.createUserWithEmailAndPassword(em,s)}
+  else if(a==='cadastro'){au.languageCode='pt-BR';const c=await au.createUserWithEmailAndPassword(em,s);try{await c.user.sendEmailVerification()}catch(e){}}
   else{au.languageCode='pt-BR';await au.sendPasswordResetEmail(em);authMsg='Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova. Veja também o spam.'}}
  catch(e){authMsg=AUTH_ERR[e&&e.code]||'Não deu certo. Tente de novo.'}
  authBusy=false;if(authView){render();const x=$('#auEmail');if(x)x.value=em}}
+async function verifAct(a){const au=firebase.auth(),u=au.currentUser;if(!u){authModo='entrar';render();return}
+ if(a==='sairVerif'){await au.signOut();authModo='entrar';authMsg='';render();return}
+ authBusy=true;authMsg='Aguarde…';render();
+ try{if(a==='reenviar'){au.languageCode='pt-BR';await u.sendEmailVerification();authMsg='E-mail enviado de novo. Veja também o spam.'}
+  else{await u.reload();const u2=au.currentUser;if(u2&&u2.emailVerified){await u2.getIdToken(true);authBusy=false;authMsg='';entrar(u2);return}authMsg='Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.'}}
+ catch(e){authMsg=e&&e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Não deu certo. Tente de novo.'}
+ authBusy=false;render()}
 function baixarJson(){const d={app:'controle-rotas',versao:1,exportado:new Date().toISOString(),config:cfg,empresas,rotas,abast,pagamentos:Object.values(pags)};
  const b=new Blob([JSON.stringify(d)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rotas-backup-'+hoje()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
  restNote='Arquivo baixado: '+rotas.length+' rotas, '+empresas.length+' empresas, '+abast.length+' abastecimentos.';const m=$('#impMsg');if(m)m.textContent=restNote}
@@ -658,9 +672,12 @@ document.addEventListener('change',ev=>{if(ev.target.id==='restFile'&&ev.target.
  const fs=firebase.firestore();try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
  let started=false;
  firebase.auth().onAuthStateChanged(u=>{if(!u){authView=true;render();return}
-  userEmail=u.email||'';const was=authView;authView=false;authMsg='';
+  userEmail=u.email||'';
+  if(!u.emailVerified){authView=true;authModo='verificar';render();return}
+  entrar(u)});
+ window.entrar=u=>{const was=authView;authView=false;authMsg='';authModo='entrar';
   if(!started){started=true;startData(fs,u.uid)}
-  if(was){location.hash='#inicio';render()}});
+  if(was){location.hash='#inicio';render()}};
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
