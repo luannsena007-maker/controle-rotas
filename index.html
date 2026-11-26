@@ -102,6 +102,7 @@ const dataBR=d=>d?d.split('-').reverse().join('/'):'';
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DEF_CFG={consumo:'10,4',preco:'5,97'};
 const ETAPAS=[['casa','Saí de casa'],['base','Cheguei na base'],['carregado','Saí carregado'],['ultima','Última entrega'],['retorno','Cheguei em casa']];
+const ET=r=>r&&r.modo==='simples'?ETAPAS.filter(([k])=>k==='casa'||k==='retorno'):ETAPAS;
 const INFO={
 pctc:'Pct. carreg. = pacotes carregados na saída da base.',
 pctd:'Pct. dev. = pacotes devolvidos: os que voltaram sem entregar.',
@@ -132,14 +133,14 @@ const getEmp=id=>empresas.find(e=>e.id===id);
 const isDomingo=d=>new Date(d+'T12:00:00').getDay()===0;
 function valorDia(emp,d){if(!emp)return NaN;if(emp.feriadosAtivo){const f=(emp.feriados||[]).find(x=>x.data===d);if(f&&isFinite(dec(f.valor)))return dec(f.valor)}
  if(isDomingo(d)&&isFinite(dec(emp.valorDomingo)))return dec(emp.valorDomingo);return dec(emp.valorSemana)}
-function calc(r){const e=r.etapas||{};const k=x=>numKm(e[x]?.km);
- const kmRota=k('ultima')-k('base');const kmDia=k('retorno')-k('casa');
- const tRota=durMin(e.base?.hora,e.ultima?.hora);
- let entregues=NaN;if(r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
- const carreg=r.modoPacotes==='entregues'?NaN:num(e.carregado?.pacotes);
+function calc(r){const e=r.etapas||{};const k=x=>numKm(e[x]?.km);const simp=r.modo==='simples';
+ const kmRota=simp?NaN:k('ultima')-k('base');const kmDia=k('retorno')-k('casa');
+ const tRota=simp?durMin(e.casa?.hora,e.retorno?.hora):durMin(e.base?.hora,e.ultima?.hora);
+ let entregues=NaN;if(simp||r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
+ const carreg=(simp||r.modoPacotes==='entregues')?NaN:num(e.carregado?.pacotes);
  let ganho=NaN;if(r.forma==='bloco')ganho=dec(r.bloco?.valor);else if(r.forma==='pacote')ganho=entregues*dec(r.valorUnit);else if(r.forma==='hora')ganho=tRota/60*dec(r.valorUnit);
  if(r.ganhoFixo!=null&&r.ganhoFixo!=='')ganho=dec(r.ganhoFixo);
- let aux=0;if(r.auxFixo!=null&&r.auxFixo!==''){aux=dec(r.auxFixo)||0}else if(r.auxilio?.ativo){aux=r.auxilio.tipo==='km'?(isFinite(kmRota)?kmRota:0)*dec(r.auxilio.valor):dec(r.auxilio.valor);if(!isFinite(aux))aux=0}
+ let aux=0;if(r.auxFixo!=null&&r.auxFixo!==''){aux=dec(r.auxFixo)||0}else if(r.auxilio?.ativo){aux=r.auxilio.tipo==='km'?((simp?kmDia:kmRota)>0?(simp?kmDia:kmRota):0)*dec(r.auxilio.valor):dec(r.auxilio.valor);if(!isFinite(aux))aux=0}
  const fu=fuelAt(r.data);const custoKm=fu.preco/fu.consumo;
  const kmComb=isFinite(kmDia)&&kmDia>0?kmDia:(isFinite(kmRota)?kmRota:NaN);
  const comb=kmComb*custoKm;const receita=(isFinite(ganho)?ganho:0)+aux;const lucro=receita-(isFinite(comb)?comb:0);
@@ -201,7 +202,7 @@ function totais(p){const[a,b]=periodo(p);const cs=rotas.filter(r=>r.status==='fe
 function metaPara(p){const m=dec(cfg.meta);if(!(m>0))return NaN;const base0=cfg.metaPer||'mes';const porDia={dia:1,semana:7,mes:30}[base0];return m/porDia*({dia:1,semana:7,mes:30}[p])}
 function loadingHtml(){return(!loaded.e||!loaded.r)&&!offline?`<p class="mute" style="margin-top:12px">Carregando seus dados…</p>`:''}
 function vInicio(){
- const aberta=rotas.find(r=>r.status==='aberta');const prox=aberta?ETAPAS.find(([k])=>!aberta.etapas?.[k]?.ok):null;
+ const aberta=rotas.find(r=>r.status==='aberta');const prox=aberta?ET(aberta).find(([k])=>!aberta.etapas?.[k]?.ok):null;
  const p0=cfg.metaPer||'mes';const pMain=swap?(p0==='semana'?'mes':'semana'):p0;const pSmall=pMain==='semana'?'mes':'semana';
  const T=totais(pMain),t2=totais(pSmall);const meta=metaPara(pMain),meta2=metaPara(pSmall);
  const pg=pagResumo();const fe=rotas.filter(r=>r.status==='fechada');const ult=fe.slice(0,10);
@@ -304,7 +305,7 @@ function vRota(){
  return vRotaInicio()}
 function vRotaInicio(){
  if(!empresas.length)return header('Nova rota')+notice()+`<div class="card col"><p style="margin:0">Cadastre primeiro a empresa para quem você faz a rota.</p><a href="#empresa-nova" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Cadastrar empresa</a></div>`;
- const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:''});
+ const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',modo:cfg.modoReg||'detalhado'});
  const emp=getEmp(s.empresaId);let extra='';
  if(emp){
   if(emp.forma==='bloco'){const est=emp.estacoes||[],hor=emp.horarios||[];const d=durMin(s.inicio,s.fim),vh=dec(s.valor)/(d/60);
@@ -321,18 +322,19 @@ function vRotaInicio(){
  return header(s.passada?'Rota já feita':'Nova rota')+notice()+(!s.passada?rotas.filter(r=>r.status==='aberta').map(r=>`<button class="banner g" data-act="rotaCont" data-id="${esc(r.id)}" style="width:100%;border:0;margin-top:10px;font:inherit;text-align:left"><span style="flex:1">Rota ${esc(r.empresaNome)} de ${esc(dataBR(r.data).slice(0,5))} em andamento</span><b>Continuar</b></button>`).join(''):'')+`<div class="card col">
  <div class="small">Empresa</div><div class="chips">${empresas.map(e=>`<button class="chip ${s.empresaId===e.id?'on':''}" data-act="sEmp" data-v="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}</div>
  <label class="f">Data<input type="date" value="${esc(s.data)}" data-sf="data" data-rerender="1"></label>
- ${extra}${(()=>{const ag=rotas.find(r=>r.status==='agendada'&&r.empresaId===s.empresaId&&r.data===s.data);return ag?`<div class="banner a">Há um bloco agendado para ${s.data===hoje()?'hoje':esc(dataBR(s.data).slice(0,5))}${ag.bloco?': '+esc(ag.bloco.inicio+'–'+ag.bloco.fim)+' · '+brl(dec(ag.bloco.valor)):''}.${s.data<=hoje()?` <button class="link" data-act="agStart" data-id="${esc(ag.id)}">Usar agendamento</button>`:''}</div>`:''})()}<div id="sErr" class="err"></div>
+ ${extra}${modoHtml(s.modo)}${(()=>{const ag=rotas.find(r=>r.status==='agendada'&&r.empresaId===s.empresaId&&r.data===s.data);return ag?`<div class="banner a">Há um bloco agendado para ${s.data===hoje()?'hoje':esc(dataBR(s.data).slice(0,5))}${ag.bloco?': '+esc(ag.bloco.inicio+'–'+ag.bloco.fim)+' · '+brl(dec(ag.bloco.valor)):''}.${s.data<=hoje()?` <button class="link" data-act="agStart" data-id="${esc(ag.id)}">Usar agendamento</button>`:''}</div>`:''})()}<div id="sErr" class="err"></div>
  ${s.data<hoje()?`<div class="banner g">Rota de outro dia: você preenche tudo de uma vez, com os horários que anotou.</div>`:''}
  ${s.data>hoje()?`<div class="banner g">Rota para um dia futuro: fica agendada e aparece no Início. No dia, é só tocar em Começar.</div>`:''}
  <button class="btn" data-act="iniciar">${s.data<hoje()?'Preencher rota já feita':s.data>hoje()?'Agendar':'Começar rota'}</button>
  ${startForm&&startForm.passada?`<button class="link" data-act="cancelPass" style="align-self:center">Cancelar</button>`:''}</div>${agendHtml(rotas.find(r=>r.status==='aberta'))}<p class="small">Blocos agendados não entram nos cálculos até a rota ser registrada.</p>`}
+function modoHtml(sel){const m=sel==='simples'?'simples':'detalhado';return`<div class="col" style="gap:6px"><div class="small">Como registrar</div><div class="chips sm"><button class="chip ${m==='detalhado'?'on':''}" data-act="modoRota" data-v="detalhado">Detalhado</button><button class="chip ${m==='simples'?'on':''}" data-act="modoRota" data-v="simples">Simplificado</button></div><div class="small">${m==='simples'?'Só o km e a hora de saída e de chegada em casa.':'Todas as etapas: casa, base, carregado, última entrega e retorno.'}</div></div>`}
 function chipsSm(lista,sel,act,field,showInput,ph,kind,lab){const MAX=8;const exp=chipExp[act];const vis=exp?lista:lista.slice(0,MAX);
  const inp=showInput&&ph?(kind==='sf'?`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-sf="${field}" style="height:40px">`:`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-ef="carregado.regiao" data-live="1" style="height:40px" autocomplete="off">`):'';
  return`<div class="chips sm">${vis.map(x=>`<button class="chip ${x===sel?'on':''}" data-act="${act}" data-v="${esc(x)}">${esc(lab?lab(x):x)}</button>`).join('')}${lista.length>MAX&&!exp?`<button class="chip add" data-act="chipMais" data-v="${act}">+${lista.length-MAX} mais</button>`:''}${lista.length?`<button class="chip add" data-act="chipNovo" data-v="${act}">+ ${act==='sHor'?'Outro horário':'Nova'}</button>`:''}</div>${inp}`}
 let chipExp={};
 function horaHtml(k,e,pass){if(pass||e.horaEdit)return`<label class="f"><span class="row" style="min-height:22px">Hora</span><input type="time" value="${esc(e.hora??'')}" data-ef="${k}.hora"></label>`;
  return`<div class="f" style="font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:4px"><span class="row" style="min-height:22px">Hora</span><button type="button" class="btn2" data-act="horaEdit" data-k="${k}" aria-label="Mudar a hora" style="height:44px;width:100%;text-align:left;display:flex;align-items:center;gap:6px"><b style="color:var(--ink);flex:1">${e.hora&&(e.ok||e.horaEdit)?esc(e.hora):'Agora'}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--mute)"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`}
-function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first=ETAPAS.findIndex(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);const pass=!!cur.passada;const isCur=pass||edit===k||(edit==null&&i===first);
+function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first=ET(cur).findIndex(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);const pass=!!cur.passada;const isCur=pass||edit===k||(edit==null&&i===first);
  const st=e.ok?'ok':isCur?'cur':'off';
  let resumo=[];if(e.hora)resumo.push(e.hora);if(e.km)resumo.push('km '+e.km);if(k==='carregado'){if(e.pacotes)resumo.push(e.pacotes+' pct.');if(e.regiao)resumo.push(e.regiao)}if(k==='ultima'&&e.devolvidos)resumo.push(e.devolvidos+' dev.');if(k==='base'&&isFinite(numKm(e.km)-numKm(cur.etapas.casa?.km)))resumo.push('ida: '+(numKm(e.km)-numKm(cur.etapas.casa?.km))+' km');
  if(!isCur)return`<div class="step"><div class="dot ${st}">${e.ok?'✓':i+1}</div><div style="flex:1"><div style="font-weight:600;font-size:14px;${e.ok?'':'color:var(--mute)'}">${label}</div><div class="small">${e.ok?esc(resumo.join(' · ')):(e.pulado?'Para preencher depois':'Pendente')}</div></div>${e.ok||e.pulado||i<first?`<button class="link" data-act="corrigir" data-k="${k}">${e.ok?'Corrigir':'Preencher'}</button>`:''}</div>`;
@@ -346,6 +348,9 @@ function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first
    reg=`<div class="col" style="gap:6px"><div class="small">Região</div>${chipsSm(lista,e.regiao||'','regPick','',cur._novaReg||!lista.length||(e.regiao&&!lista.includes(e.regiao)),'Nova região','ef')}<div id="regSug" class="small">${nova?`“${esc(e.regiao)}” será adicionada às regiões da empresa`:''}</div></div>`}
   const kb=cur.etapas.base?.km;const kmLine=cur.kmCarrEdit?f('km','Km no painel','','inputmode="numeric"'):`<div class="row small" style="min-height:32px">Km: ${kb?'igual ao da base ('+esc(kb)+')':'o mesmo da chegada na base'}<button class="link" data-act="kmCarrEdit">Mudar</button></div>`;
   body=`<div class="grid2">${f('pacotes','<span class="row" style="gap:6px">Pct. carreg. '+info('pctc','Pct. carreg.')+'</span>','','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('pctc')}${cur.modoPacotes==='entregues'?'':''}${kmLine}${reg}`;if(cur.modoPacotes==='entregues')body=body.replace(/<label class="f"><span class="row" style="gap:6px">Pct\. carreg\.[\s\S]*?<\/label>/,'<span></span>')}
+ if(k==='retorno'&&cur.modo==='simples'){
+  if(cur.forma==='pacote')body+=`<label class="f">Pacotes entregues no dia<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
+  if(cur.forma==='hora'){const t=durMin(cur.etapas.casa?.hora,e.hora);body+=`<div class="small">Horas pagas: da saída de casa até a chegada${isFinite(t)&&t>0?' ('+durTxt(t)+')':''}.</div>`}}
  if(k==='ultima'){
   if(cur.modoPacotes==='entregues')body+=`<label class="f">Pacotes entregues<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
   else body+=`<label class="f"><span class="row" style="gap:6px">Pct. dev. ${info('pctd','Pct. dev.')}</span><input inputmode="numeric" value="${esc(e.devolvidos??'')}" data-ef="ultima.devolvidos" data-live="1"></label>${tip('pctd')}<div id="entBar">${entBar()}</div>`}
@@ -354,16 +359,16 @@ function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first
 function entBar(){const c=calc(cur);if(!(c.carreg>0))return'';const p=Math.max(0,Math.min(1,c.pctEnt));
  return`<div class="small" style="margin-bottom:4px">${c.entregues} entregues de ${c.carreg} · ${Math.round(p*100)}% de entrega</div><div class="bar"><div style="width:${(p*100).toFixed(1)}%;background:var(--g)"></div><div style="width:${((1-p)*100).toFixed(1)}%;background:var(--r)"></div></div>`}
 function vRotaAberta(){
- const emp=getEmp(cur.empresaId);const c=calc(cur);const done=ETAPAS.every(([k])=>cur.etapas[k]?.ok);
+ const emp=getEmp(cur.empresaId);const c=calc(cur);const done=ET(cur).every(([k])=>cur.etapas[k]?.ok);
  const sub=cur.forma==='bloco'?`Bloco ${esc((cur.bloco?.inicio||'')+'–'+(cur.bloco?.fim||''))} · ${esc(cur.bloco?.estacao||'')} · ${brl(dec(cur.bloco?.valor))}`:cur.forma==='pacote'?`Por pacote · ${brl(dec(cur.valorUnit))}`:`Por hora · ${brl(dec(cur.valorUnit))}`;
  return (cur.status==='fechada'?header('Rota de '+esc(dataBR(cur.data)),'rotas'):`<div class="row" style="margin-bottom:4px"><button class="btn2" data-act="rotaHome" aria-label="Voltar para Rotas" style="width:44px;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="flex:1">${cur.passada?'Rota de '+esc(dataBR(cur.data)):'Rota de hoje'}</h1></div>`)+`<div id="savestate" style="min-height:18px">${cur.status==='rascunho'?'<span class="small">A rota começa quando você registrar o km de saída de casa.</span>':''}</div>${notice()}
  <div class="card row"><div style="width:40px;height:40px;border-radius:10px;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">${esc((cur.empresaNome||'?').slice(0,2).toUpperCase())}</div><div style="flex:1"><div style="font-weight:600">${esc(cur.empresaNome)}</div><div class="small">${sub}</div></div><label class="f" style="width:150px">Data<input type="date" value="${esc(cur.data)}" data-rf="data"></label></div>
- <div class="card" style="padding:2px 14px">${ETAPAS.map(([k,l],i)=>stepHtml(k,l,i)).join('')}</div>
- ${cur.passada?`<div id="passErr" class="err" style="margin-top:10px"></div><button class="btn" style="margin-top:10px" data-act="salvarPass">Salvar rota</button><div id="passRes">${resumoHtml(c).replace(/<button[\s\S]*?<\/button>/,'')}</div>`:(done||cur.status==='fechada')?resumoHtml(c):(()=>{const pend=ETAPAS.filter(([x])=>cur.etapas[x]?.pulado&&!cur.etapas[x]?.ok);const resto=ETAPAS.some(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);return pend.length&&!resto?`<div class="banner a" style="margin-top:12px">Falta completar: ${esc(pend.map(p=>p[1]).join(', '))}. Toque em “Preencher” na etapa para concluir a rota.</div>`:`<p class="small" style="text-align:center">Esqueceu algum momento? Toque em “Preencher depois” e complete quando puder.</p>`})()}
+ ${cur.status!=='fechada'&&!['base','carregado','ultima','retorno'].some(x=>cur.etapas[x]?.ok)?`<div class="card">${modoHtml(cur.modo)}</div>`:''}<div class="card" style="padding:2px 14px">${ET(cur).map(([k,l],i)=>stepHtml(k,l,i)).join('')}</div>
+ ${cur.passada?`<div id="passErr" class="err" style="margin-top:10px"></div><button class="btn" style="margin-top:10px" data-act="salvarPass">Salvar rota</button><div id="passRes">${resumoHtml(c).replace(/<button[\s\S]*?<\/button>/,'')}</div>`:(done||cur.status==='fechada')?resumoHtml(c):(()=>{const pend=ET(cur).filter(([x])=>cur.etapas[x]?.pulado&&!cur.etapas[x]?.ok);const resto=ET(cur).some(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);return pend.length&&!resto?`<div class="banner a" style="margin-top:12px">Falta completar: ${esc(pend.map(p=>p[1]).join(', '))}. Toque em “Preencher” na etapa para concluir a rota.</div>`:`<p class="small" style="text-align:center">Esqueceu algum momento? Toque em “Preencher depois” e complete quando puder.</p>`})()}
  <div class="row" style="justify-content:center;margin-top:14px;gap:16px">${cur.status==='aberta'&&!cur.passada?`<button class="link" data-act="novaPass">Registrar rota de outro dia</button>`:''}<button class="link" style="color:var(--r)" data-act="excluirRota">Excluir esta rota</button></div>`}
 function resumoHtml(c){return`<div class="card col"><h2 style="margin:0">Resultado do dia</h2>
  <div class="row" style="align-items:baseline;gap:10px"><span class="num big" style="color:var(--g2)">${brl(c.lucro)}</span>${isFinite(c.margem)?`<span class="tag g" style="font-size:13px">${Math.round(c.margem*100)}% de margem</span>`:''}</div>
- <div class="grid2 small"><span>Ganho: <b style="color:var(--ink)">${brl(c.ganho)}</b></span>${c.aux?`<span>Auxílio: <b style="color:var(--ink)">${brl(c.aux)}</b></span>`:''}<span>Combustível: <b style="color:var(--ink)">${brl(c.comb)}</b></span><span>Km do dia: <b style="color:var(--ink)">${isFinite(c.kmDia)?c.kmDia:'—'}</b></span><span>Km da rota: <b style="color:var(--ink)">${isFinite(c.kmRota)?c.kmRota:'—'}</b></span><span>Tempo da rota: <b style="color:var(--ink)">${durTxt(c.tRota)}</b></span>${isFinite(c.pctEnt)?`<span>Entrega: <b style="color:var(--ink)">${Math.round(c.pctEnt*100)}%</b></span>`:''}</div>
+ <div class="grid2 small"><span>Ganho: <b style="color:var(--ink)">${brl(c.ganho)}</b></span>${c.aux?`<span>Auxílio: <b style="color:var(--ink)">${brl(c.aux)}</b></span>`:''}<span>Combustível: <b style="color:var(--ink)">${brl(c.comb)}</b></span><span>Km do dia: <b style="color:var(--ink)">${isFinite(c.kmDia)?c.kmDia:'—'}</b></span>${isFinite(c.kmRota)?`<span>Km da rota: <b style="color:var(--ink)">${c.kmRota}</b></span>`:''}<span>${cur&&cur.modo==='simples'?'Tempo do dia':'Tempo da rota'}: <b style="color:var(--ink)">${durTxt(c.tRota)}</b></span>${isFinite(c.pctEnt)?`<span>Entrega: <b style="color:var(--ink)">${Math.round(c.pctEnt*100)}%</b></span>`:''}</div>
  ${(()=>{const fu=fuelAt(cur.data);return`<div class="small">Combustível calculado com ${fmt1(fu.consumo)} km/l e ${brl(fu.preco)}/litro (${fu.fonte==='abast'?'dos seus abastecimentos':'valor de Ajustes, até você registrar abastecimentos'}).</div>`})()}
  ${cur.status!=='fechada'?`<button class="btn" data-act="concluir">Concluir rota</button>`:''}</div>`}
 // ---------- HISTÓRICO
@@ -481,6 +486,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(b.dataset.info){const k=b.dataset.info;openInfo.has(k)?openInfo.delete(k):openInfo.add(k);render();return}
  const a=b.dataset.act,v=b.dataset.v;
  const S=startForm;
+ if(a==='modoRota'){const m=v==='simples'?'simples':'detalhado';cfg={...cfg,modoReg:m};ls.set('cfg',cfg);if(base)write(base,{...cfg,tipo:'config'});const naAb=view==='rota'&&!rotaHome&&cur&&!(startForm&&startForm.passada&&!cur.passada);if(naAb){cur.modo=m;edit=null;saveRota(false)}else if(startForm)startForm.modo=m;render();return}
  if(a==='sEmp'){S.empresaId=v;S.estacao='';S.inicio='';S.fim='';render();return}
  if(a==='sEst'){S.estacao=v;S._novaEst=false;render();return}
  if(a==='chipMais'){chipExp[v]=true;render();return}
@@ -488,7 +494,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='sHor'){const[i,f]=v.split('-');S.inicio=i;S.fim=f;S._novoHor=false;render();return}
  if(a==='sModo'){S.modoPacotes=v;render();return}
  if(a==='iniciar'){const emp=getEmp(S.empresaId);const er=$('#sErr');if(S.data===hoje()&&rotas.some(r=>r.status==='aberta')){er.textContent='Já existe uma rota em andamento. Conclua ou exclua essa rota antes, ou escolha outra data.';return}rotaHome=false;if(!emp){er.textContent='Escolha a empresa.';return}
-  const r={id:uidGen(),data:S.data||hoje(),empresaId:emp.id,empresaNome:emp.nome,forma:emp.forma,status:'aberta',etapas:{},modoPacotes:emp.forma==='pacote'?S.modoPacotes:'carregados',consumo:cfg.consumo,preco:cfg.preco,criado:Date.now(),
+  const r={id:uidGen(),data:S.data||hoje(),empresaId:emp.id,empresaNome:emp.nome,forma:emp.forma,status:'aberta',etapas:{},modo:S.modo==='simples'?'simples':'detalhado',modoPacotes:emp.forma==='pacote'?S.modoPacotes:'carregados',consumo:cfg.consumo,preco:cfg.preco,criado:Date.now(),
    auxilio:emp.auxAtivo?{ativo:true,tipo:emp.auxTipo==='km'?'km':'fixo',valor:emp.auxValor}:{ativo:false}};
   let empMud=false;const e2=JSON.parse(JSON.stringify(emp));
   if(emp.forma==='bloco'){if(!S.estacao.trim()||!S.inicio||!S.fim||!isFinite(dec(S.valor))){er.textContent='Preencha estação, início, fim e valor da oferta.';return}
@@ -506,10 +512,10 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
   if(!e.carregado.km&&e.base.km)e.carregado.km=e.base.km;
   const faltam=[];if(!isFinite(numKm(e.base.km)))faltam.push('km da base');if(!isFinite(numKm(e.ultima.km)))faltam.push('km da última entrega');if(cur.forma==='pacote'&&cur.modoPacotes!=='entregues'&&!isFinite(num(e.carregado.pacotes)))faltam.push('pacotes carregados');if(cur.forma==='pacote'&&cur.modoPacotes==='entregues'&&!isFinite(num(cur.entregues)))faltam.push('pacotes entregues');if(cur.forma==='hora'&&(!e.base.hora||!e.ultima.hora))faltam.push('horários da base e da última entrega');
   if(faltam.length){er.textContent='Falta: '+faltam.join(', ')+'.';return}
-  const kms=ETAPAS.map(([k])=>numKm(e[k].km)).filter(isFinite);if(kms.some((x,i)=>i&&x<kms[i-1])){er.textContent='Algum km está menor que o da etapa anterior. Confira.';return}
-  ETAPAS.forEach(([k])=>{if(isFinite(numKm(e[k].km)))e[k].ok=true});regSalvar();cur.status='fechada';delete cur.passada;saveRota(true);ls.rm('rota-'+cur.id);cur=null;location.hash='#rotas';return}
+  const kms=ET(cur).map(([k])=>numKm(e[k].km)).filter(isFinite);if(kms.some((x,i)=>i&&x<kms[i-1])){er.textContent='Algum km está menor que o da etapa anterior. Confira.';return}
+  ET(cur).forEach(([k])=>{if(isFinite(numKm(e[k].km)))e[k].ok=true});regSalvar();cur.status='fechada';delete cur.passada;saveRota(true);ls.rm('rota-'+cur.id);cur=null;location.hash='#rotas';return}
  if(a==='corrigir'){edit=b.dataset.k;cur.etapas[edit]=cur.etapas[edit]||{};render();return}
- if(a==='pular'){const k=b.dataset.k;cur.etapas[k]={...(cur.etapas[k]||{}),pulado:true};edit=null;const nx=ETAPAS.find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}saveRota(true);render();return}
+ if(a==='pular'){const k=b.dataset.k;cur.etapas[k]={...(cur.etapas[k]||{}),pulado:true};edit=null;const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}saveRota(true);render();return}
  if(a==='horaEdit'){const e=cur.etapas[b.dataset.k]=cur.etapas[b.dataset.k]||{};e.horaEdit=true;if(!e.hora)e.hora=agora();render();const el=document.querySelector(`[data-ef="${b.dataset.k}.hora"]`);if(el)el.focus();return}
  if(a==='kmCarrEdit'){cur.kmCarrEdit=true;const c=cur.etapas.carregado=cur.etapas.carregado||{};if(!c.km)c.km=cur.etapas.base?.km||'';render();return}
  if(a==='regOk'){cur.etapas.carregado.regiaoOk=true;saveRota(true);render();return}
@@ -518,13 +524,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='registrar'){const k=b.dataset.k;const e=cur.etapas[k]=cur.etapas[k]||{};const er=$('#stErr');
   if(k==='carregado'&&!cur.kmCarrEdit&&cur.etapas.base?.km)e.km=cur.etapas.base.km;
   if(!e.km||!isFinite(numKm(e.km))){er.textContent=k==='carregado'?'Registre antes a chegada na base (o km é o mesmo).':'Informe o km do painel.';return}if(!e.horaEdit||!e.hora)e.hora=e.horaEdit&&e.hora?e.hora:(e.ok&&e.hora?e.hora:agora());delete e.horaEdit;
-  const prev=ETAPAS.slice(0,ETAPAS.findIndex(([x])=>x===k)).map(([x])=>numKm(cur.etapas[x]?.km)).filter(isFinite);if(prev.length&&numKm(e.km)<Math.max(...prev)){er.textContent='O km está menor que o de uma etapa anterior. Confira o número.';return}
+  const prev=ET(cur).slice(0,ET(cur).findIndex(([x])=>x===k)).map(([x])=>numKm(cur.etapas[x]?.km)).filter(isFinite);if(prev.length&&numKm(e.km)<Math.max(...prev)){er.textContent='O km está menor que o de uma etapa anterior. Confira o número.';return}
   if(k==='carregado'){if(cur.modoPacotes!=='entregues'&&!isFinite(num(e.pacotes))){er.textContent='Informe os pacotes carregados.';return}
    const emp=getEmp(cur.empresaId);const rg=(e.regiao||'').trim();if(rg&&emp&&emp.regiaoTipo!=='fixa'&&!(emp.regioes||[]).some(x=>x.toLowerCase()===rg.toLowerCase())){const e2=JSON.parse(JSON.stringify(emp));e2.regioes=[...(e2.regioes||[]),rg];saveEmp(e2)}
    if(rg&&emp&&emp.regiaoTipo==='fixa'&&!emp.regiaoFixa){const e2=JSON.parse(JSON.stringify(emp));e2.regiaoFixa=rg;saveEmp(e2)}}
   e.ok=true;delete e.pulado;edit=null;cur.editRegiao=false;
   if(cur.status==='rascunho'){cur.status='aberta';if(cur._substitui){const sid=cur._substitui;del(rotaRef(sid));rotas=rotas.filter(x=>x.id!==sid);delete cur._substitui}}
-  const nx=ETAPAS.find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}
+  const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}
   saveRota(true);render();return}
  if(a==='concluir'){cur.status='fechada';delete cur._agOrig;saveRota(true);ls.rm('rota-'+cur.id);location.hash='#inicio';cur=null;return}
  if(a==='abrir'){const r=rotas.find(x=>x.id===b.dataset.id);if(r){cur=JSON.parse(JSON.stringify(r));cur._ver=true;edit=null;view='rota';history.replaceState(null,'','#rota');render();window.scrollTo(0,0)}return}
@@ -559,10 +565,10 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
   const ok=await write(base.collection('abast').doc(rec.id),rec);if(ok===false){er.textContent='Não consegui salvar. Tente de novo.';return}
   const i=abast.findIndex(y=>y.id===rec.id);if(i>=0)abast[i]=rec;else abast.push(rec);A=null;render();return}
  if(a==='aDel'){const id=A.id;confirmar('Excluir este abastecimento?',()=>{del(base.collection('abast').doc(id));abast=abast.filter(x=>x.id!==id);A=null;render()});return}
- if(a==='agStart'){const r=rotas.find(x=>x.id===b.dataset.id);if(!r)return;if(rotas.some(x=>x.status==='aberta')&&r.data>=hoje())return;rotaHome=false;cur=JSON.parse(JSON.stringify(r));cur._agOrig=JSON.parse(JSON.stringify(r));startForm=null;if(r.data<hoje()){cur.status='rascunho';cur.passada=true;cur.etapas={}}else{cur.status='rascunho';cur.data=hoje();cur.etapas={}}edit=null;saveRota(true);location.hash='#rota';render();return}
- if(a==='rotaHome'){if(cur&&cur.status==='rascunho'){cur=null;rotaHome=true;render();window.scrollTo(0,0);return}if(cur&&cur._agOrig&&!ETAPAS.some(([k])=>cur.etapas[k]?.ok)){const o=cur._agOrig;saveRota0(o);ls.rm('rota-'+o.id)}rotaHome=true;cur=null;render();window.scrollTo(0,0);return}
+ if(a==='agStart'){const r=rotas.find(x=>x.id===b.dataset.id);if(!r)return;if(rotas.some(x=>x.status==='aberta')&&r.data>=hoje())return;rotaHome=false;cur=JSON.parse(JSON.stringify(r));if(!cur.modo)cur.modo=cfg.modoReg||'detalhado';cur._agOrig=JSON.parse(JSON.stringify(r));startForm=null;if(r.data<hoje()){cur.status='rascunho';cur.passada=true;cur.etapas={}}else{cur.status='rascunho';cur.data=hoje();cur.etapas={}}edit=null;saveRota(true);location.hash='#rota';render();return}
+ if(a==='rotaHome'){if(cur&&cur.status==='rascunho'){cur=null;rotaHome=true;render();window.scrollTo(0,0);return}if(cur&&cur._agOrig&&!ET(cur).some(([k])=>cur.etapas[k]?.ok)){const o=cur._agOrig;saveRota0(o);ls.rm('rota-'+o.id)}rotaHome=true;cur=null;render();window.scrollTo(0,0);return}
  if(a==='rotaCont'){const r=rotas.find(x=>x.id===b.dataset.id);rotaHome=false;startForm=null;if(r){cur=JSON.parse(JSON.stringify(r));edit=null}render();return}
- if(a==='agVoltar'){const algo=ETAPAS.some(([k])=>cur.etapas[k]?.ok);const go=()=>{const o=cur._agOrig;cur=null;saveRota0(o);ls.rm('rota-'+o.id);render()};if(algo)confirmar('Voltar para os agendados? O que você já registrou nesta rota será apagado.',go,'Voltar');else go();return}
+ if(a==='agVoltar'){const algo=ET(cur).some(([k])=>cur.etapas[k]?.ok);const go=()=>{const o=cur._agOrig;cur=null;saveRota0(o);ls.rm('rota-'+o.id);render()};if(algo)confirmar('Voltar para os agendados? O que você já registrou nesta rota será apagado.',go,'Voltar');else go();return}
  if(a==='agDel'){const id=b.dataset.id;confirmar('Excluir este agendamento?',()=>{del(rotaRef(id));rotas=rotas.filter(x=>x.id!==id);render()});return}
  if(a==='pgOpen'){const id=b.dataset.id;pgOpen.has(id)?pgOpen.delete(id):pgOpen.add(id);render();return}
  if(a==='pgEmp'){pgEmp=v;render();return}
