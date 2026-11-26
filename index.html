@@ -117,7 +117,7 @@ dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o din
 cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
 trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
 let db=null,uid=null,base=null,sample=null;
-let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='';
+let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false;
 let pags={},nfOpen=false,abExp=false,menuOpen=false,swap=false,abast=[],A=null,empresas=[],rotas=[],cfg={...DEF_CFG},loaded={e:false,r:false},offline=false;
 let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
 const chain={};
@@ -181,8 +181,8 @@ function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFini
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');return f}
 function render(){
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
- const v=lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
- {const t=document.getElementById('tabs');if(t)t.style.display=(authView||lockView)?'none':''}
+ const v=!authReady?vSplash:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
+ {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView)?'none':''}
  $('#app').innerHTML=v();}
 function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
 function header(t,back){return`<div class="row" style="margin-bottom:4px">${back?`<a href="#${back}" class="btn2" aria-label="Voltar" style="width:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>`:''}<h1 style="flex:1">${t}</h1></div>`}
@@ -627,6 +627,8 @@ const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
 const rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const bioKey=()=>'bio-'+uid;
 try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
+function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
+function permRetry(){if(dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
 function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
  <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>
@@ -694,7 +696,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='auVer'){['auSenha','a
  firebase.initializeApp(FIREBASE_CONFIG);
  const fs=firebase.firestore();try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
  let started=false;
- firebase.auth().onAuthStateChanged(u=>{if(!u){authView=true;render();return}
+ firebase.auth().onAuthStateChanged(u=>{authReady=true;if(!u){authView=true;render();return}
   userEmail=u.email||'';
   if(!u.emailVerified){authView=true;authModo='verificar';render();return}
   entrar(u)});
@@ -710,13 +712,13 @@ function startData(fs,id){db=fs;uid=id;
  const timer=setTimeout(()=>{if(!loaded.e||!loaded.r){offline=true;render()}},10000);
  base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}},()=>{});
  base.collection('pagamentos').onSnapshot(s=>{pags={};s.docs.forEach(d=>{const x=d.data();if(x&&x.id)pags[x.id]=x});if(['inicio','pagamentos'].includes(view))render()},()=>{});
- base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;render()});
+ base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
  base.collection('abast').onSnapshot(s=>{abast=s.docs.map(d=>d.data()).filter(x=>x&&x.id);if(view!=='abastecimento'||!document.activeElement||document.activeElement.tagName!=='INPUT')render()},()=>{});
  base.collection('rotas').orderBy('criado','desc').limit(500).onSnapshot(s=>{rotas=s.docs.map(d=>d.data()).filter(r=>r&&r.id);loaded.r=true;if(!s.metadata.fromCache){offline=false}if(loaded.e)clearTimeout(timer);
   // recover local drafts newer than server
   try{Object.keys(localStorage).filter(k=>k.startsWith('rota-')).forEach(k=>{const l=ls.get(k);if(!l)return;const sv=rotas.find(r=>r.id===l.id);if(!sv||(l.atualizado||0)>(sv.atualizado||0)){write(rotaRef(l.id),l);if(!sv)rotas.unshift(l)}})}catch(e){}
   rotas.sort((a,b)=>(b.data+String(b.criado)).localeCompare(a.data+String(a.criado)));
-  if(view==='rota'&&cur)return;render()},e=>{dbErr=e&&e.code;offline=true;render()});
+  if(view==='rota'&&cur)return;render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
 }
 }
 </script>
