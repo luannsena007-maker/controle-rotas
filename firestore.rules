@@ -1,12 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada pessoa só lê e grava os próprios dados, e só depois de confirmar o e-mail.
+    // Lista de liberados: documento com o e-mail da pessoa (minúsculas).
+    // Campo opcional "ate" (timestamp): depois dessa data o acesso vence.
+    function liberado() {
+      let p = /databases/$(database)/documents/liberados/$(request.auth.token.email);
+      return exists(p) && (!('ate' in get(p).data) || get(p).data.ate > request.time);
+    }
+    match /liberados/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+      allow write: if false;
+    }
+    // Cada pessoa só acessa os próprios dados: e-mail confirmado e liberado.
     match /data/users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId
-                         && request.auth.token.email_verified == true;
+                         && request.auth.token.email_verified == true
+                         && liberado();
     }
-    // Todo o resto fica fechado.
     match /{document=**} {
       allow read, write: if false;
     }

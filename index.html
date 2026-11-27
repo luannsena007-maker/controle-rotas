@@ -118,7 +118,7 @@ dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o din
 cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
 trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
 let db=null,uid=null,base=null,sample=null;
-let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false;
+let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false,libView='';
 let pags={},nfOpen=false,abExp=false,menuOpen=false,swap=false,abast=[],A=null,empresas=[],rotas=[],cfg={...DEF_CFG},loaded={e:false,r:false},offline=false;
 let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
 const chain={};
@@ -182,8 +182,8 @@ function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFini
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');return f}
 function render(){
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
- const v=!authReady?vSplash:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
- {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView)?'none':''}
+ const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
+ {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView||libView)?'none':''}
  $('#app').innerHTML=v();}
 function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
 function header(t,back){return`<div class="row" style="margin-bottom:4px">${back?`<a href="#${back}" class="btn2" aria-label="Voltar" style="width:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>`:''}<h1 style="flex:1">${t}</h1></div>`}
@@ -582,6 +582,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='baixarJson'){baixarJson();return}
  if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
  if(a==='login'||a==='cadastro'||a==='esqueci'){authAct(a);return}
+ if(a==='libRecheck'){location.reload();return}
+ if(a==='libSair'){firebase.auth().signOut().then(()=>location.reload());return}
  if(a==='bioAtivar'){bioAtivar();return}
  if(a==='bioDesativar'){ls.rm(bioKey());bioNote='Digital desativada neste aparelho.';render();return}
  if(a==='bioUnlock'){bioUnlock();return}
@@ -635,6 +637,11 @@ const bioKey=()=>'bio-'+uid;
 try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
 function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
 function permRetry(){if(dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
+function vAguarda(){const exp=libView==='expirado';return`<div class="col" style="gap:14px;padding-top:40px"><div style="font:600 24px 'Space Grotesk',sans-serif">${exp?'Acesso vencido':'Aguardando liberação'}</div>
+ <div class="card col"><div>${exp?'O acesso da conta <b>'+esc(userEmail)+'</b> venceu. Fale com quem te passou o app para renovar.':'Sua conta <b>'+esc(userEmail)+'</b> foi criada. Agora é só aguardar a liberação de quem te passou o app.'}</div>
+ <button class="btn" data-act="libRecheck">Verificar de novo</button></div>
+ <div class="col" style="align-items:center"><button class="link" data-act="libSair">Sair da conta</button></div></div>`}
+async function checkLib(fs,u){try{const s=await fs.doc('liberados/'+(u.email||'').toLowerCase()).get();if(!s.exists){libView='aguarda';return false}const d=s.data()||{};const ate=d.ate&&d.ate.toDate?d.ate.toDate():null;if(ate&&ate<new Date()){libView='expirado';return false}libView='';return true}catch(e){return true}}
 function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
  <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>
@@ -707,7 +714,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='auVer'){['auSenha','a
   if(!u.emailVerified){authView=true;authModo='verificar';render();return}
   entrar(u)});
  window.entrar=async u=>{const was=authView;authView=false;authMsg='';authModo='entrar';
-  if(!started){started=true;try{await u.getIdToken(true)}catch(e){}startData(fs,u.uid)}
+  if(!started){started=true;try{await u.getIdToken(true)}catch(e){}if(!(await checkLib(fs,u))){started=false;render();return}startData(fs,u.uid)}
   if(!was&&ls.get('bio-'+u.uid)){bioLockIfNeeded();return}
   if(was){location.hash='#inicio';render()}};
 })();
