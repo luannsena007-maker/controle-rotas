@@ -116,6 +116,7 @@ pag:'Escolha de quanto em quanto tempo esta empresa paga e o dia em que o dinhei
 nfi:'Se a empresa só paga depois que você envia a nota fiscal (NFS-e), marque Sim: o app avisa quando o período fechar para você não esquecer.',
 dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o dinheiro cai na conta. Ex.: JT, ciclo de 1 a 15 e pagamento no dia 30 = 15 dias. Amazon Flex diário, trabalhou hoje e recebe amanhã = 1 dia.',
 cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
+hbloco:'Informe a quantidade de horas que será paga, conforme a escala disponibilizada.',
 trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
 let db=null,uid=null,base=null,sample=null;
 let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false,libView='';
@@ -138,7 +139,7 @@ function calc(r){const e=r.etapas||{};const k=x=>numKm(e[x]?.km);const simp=r.mo
  const tRota=simp?durMin(e.casa?.hora,e.retorno?.hora):durMin(e.base?.hora,e.ultima?.hora);
  let entregues=NaN;if(simp||r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
  const carreg=(simp||r.modoPacotes==='entregues')?NaN:num(e.carregado?.pacotes);
- let ganho=NaN;if(r.forma==='bloco')ganho=dec(r.bloco?.valor);else if(r.forma==='pacote')ganho=entregues*dec(r.valorUnit);else if(r.forma==='hora')ganho=tRota/60*dec(r.valorUnit);
+ let ganho=NaN;if(r.forma==='bloco')ganho=dec(r.bloco?.valor);else if(r.forma==='pacote')ganho=entregues*dec(r.valorUnit);else if(r.forma==='hora')ganho=(dec(r.horasBloco)>0?dec(r.horasBloco):tRota/60)*dec(r.valorUnit);
  if(r.ganhoFixo!=null&&r.ganhoFixo!=='')ganho=dec(r.ganhoFixo);
  let aux=0;if(r.auxFixo!=null&&r.auxFixo!==''){aux=dec(r.auxFixo)||0}else if(r.auxilio?.ativo){aux=r.auxilio.tipo==='km'?((simp?kmDia:kmRota)>0?(simp?kmDia:kmRota):0)*dec(r.auxilio.valor):dec(r.auxilio.valor);if(!isFinite(aux))aux=0}
  const fu=fuelAt(r.data);const custoKm=fu.preco/fu.consumo;
@@ -191,7 +192,7 @@ function notice(){if(offline&&dbErr==='permission-denied')return`<div class="ban
 // ---------- INÍCIO
 function agendHtml(aberta){const ag=rotas.filter(r=>r.status==='agendada').sort((a,b)=>(a.data+(a.bloco?.inicio||'')).localeCompare(b.data+(b.bloco?.inicio||'')));if(!ag.length)return'';const h=hoje();
  return`<h2>Agendados</h2><div class="card list" style="padding:2px 14px">${ag.map(r=>{const d=durMin(r.bloco?.inicio,r.bloco?.fim);const vh=dec(r.bloco?.valor)/(d/60);
- return`<div class="it"><button data-act="agStart" data-id="${esc(r.id)}" ${aberta?'disabled':''} style="flex:1;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--ink);min-height:44px"><div style="font-weight:600;font-size:14px">${r.data===h?'Hoje':esc(dataBR(r.data).slice(0,5))}${r.bloco?' · '+esc(r.bloco.inicio+'–'+r.bloco.fim):''} · ${esc(r.empresaNome)}</div><div class="small">${r.bloco?esc(r.bloco.estacao)+' · '+brl(dec(r.bloco.valor))+(isFinite(vh)&&vh>0?' · '+brl(vh)+'/h':''):''}</div><div class="small" style="color:var(--g)">${aberta?'Termine a rota em andamento antes':'Toque para começar a registrar'}</div></button>
+ return`<div class="it"><button data-act="agStart" data-id="${esc(r.id)}" ${aberta?'disabled':''} style="flex:1;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--ink);min-height:44px"><div style="font-weight:600;font-size:14px">${r.data===h?'Hoje':esc(dataBR(r.data).slice(0,5))}${r.bloco?' · '+esc(r.bloco.inicio+'–'+r.bloco.fim):''} · ${esc(r.empresaNome)}</div><div class="small">${r.bloco?esc(r.bloco.estacao)+' · '+brl(dec(r.bloco.valor))+(isFinite(vh)&&vh>0?' · '+brl(vh)+'/h':''):horasDe(r)>0?'bloco '+fmt1(horasDe(r))+'h · '+brl(horasDe(r)*dec(r.valorUnit)):''}</div><div class="small" style="color:var(--g)">${aberta?'Termine a rota em andamento antes':'Toque para começar a registrar'}</div></button>
  <button class="link" style="color:var(--mute)" data-act="agDel" data-id="${esc(r.id)}" aria-label="Excluir agendamento">Excluir</button></div>`}).join('')}</div>`}
 function periodo(p,d0){const d=d0||hoje();if(p==='dia')return[d,d];if(p==='semana'){const x=new Date(d+'T12:00:00');const dw=(x.getDay()+6)%7;const ini=new Date(x);ini.setDate(x.getDate()-dw);const fim=new Date(ini);fim.setDate(ini.getDate()+6);return[iso(ini),iso(fim)]}
  if(p==='3m'||p==='6m'){const x=new Date(d+'T12:00:00');x.setMonth(x.getMonth()-(p==='3m'?2:5),1);return[iso(x),d]}
@@ -333,7 +334,7 @@ function vRota(){
 function vRotaInicio(){
  if(!empresas.length)return header('Nova rota')+notice()+`<div class="card col"><p style="margin:0">Cadastre primeiro a empresa para quem você faz a rota.</p><a href="#empresa-nova" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Cadastrar empresa</a></div>`;
  const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',modo:cfg.modoReg||'detalhado'});
- const emp=getEmp(s.empresaId);let extra='';
+ const emp=getEmp(s.empresaId);let extra='',extraH='';
  if(emp){
   if(emp.forma==='bloco'){const est=emp.estacoes||[],hor=emp.horarios||[];const d=durMin(s.inicio,s.fim),vh=dec(s.valor)/(d/60);
    extra=`<div class="small">Copie da oferta: estação, horário e valor</div>
@@ -342,9 +343,15 @@ function vRotaInicio(){
    ${(s._novoHor||!hor.length)?`<div class="grid2"><label class="f">Início<input type="time" value="${esc(s.inicio)}" data-sf="inicio"></label><label class="f">Fim<input type="time" value="${esc(s.fim)}" data-sf="fim"></label></div>`:''}
    <label class="f">Valor da oferta (R$)<input inputmode="decimal" placeholder="156,00" value="${esc(s.valor)}" data-sf="valor"></label>
    <div class="grid2"><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Duração</div><div class="num" id="sDur">${durTxt(d)}</div></div><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Valor por hora</div><div class="num" id="sVh">${isFinite(vh)&&vh>0?brl(vh):'—'}</div></div></div>`}
-  else{const vd=valorDia(emp,s.data);const tipo=emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===s.data)?'feriado':isDomingo(s.data)?'domingo':'seg a sáb';
+  else{const vd=valorDia(emp,s.data);if(emp.forma==='hora'){const hs=(emp.horasBlocos&&emp.horasBlocos.length?emp.horasBlocos:['6','4','3','2','1']);const hsel=dec(s.horas);const vu=isFinite(vd)?vd:dec(s.valorUnit);
+   extraH=`<div class="col" style="gap:6px"><div class="row" style="gap:6px"><span class="small">Pagamento referente a bloco</span>${info('hbloco','pagamento referente a bloco')}</div>${tip('hbloco')}
+   <div class="chips sm">${hs.map(x=>`<button class="chip ${s.horas===x&&!s._outraH?'on':''}" data-act="sHoras" data-v="${esc(x)}">${esc(x)}h</button>`).join('')}<button class="chip ${s._outraH?'on':'add'}" data-act="sHorasOutra">+ Outro</button></div>
+   ${s._outraH?`<label class="f">Horas do bloco<input inputmode="decimal" value="${esc(s.horas)}" placeholder="5" data-sf="horas"></label>`:''}
+   <div class="grid2"><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Horas pagas</div><div class="num" id="sHp">${hsel>0?fmt1(hsel)+'h':'—'}</div></div><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Valor do bloco</div><div class="num" id="sVb">${hsel>0&&vu>0?brl(hsel*vu):'—'}</div></div></div>
+   <div class="small">Sem bloco escolhido, o app paga pelas horas trabalhadas.${s.horas?' <button class="link" data-act="sHoras" data-v="" style="min-height:28px">Tirar bloco</button>':''}</div></div>`}
+   const tipo=emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===s.data)?'feriado':isDomingo(s.data)?'domingo':'seg a sáb';
    extra=`${isFinite(vd)?`<div class="banner g">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}): <b>${brl(vd)}</b></div>`:`<label class="f">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}) — fica salvo no cadastro<input inputmode="decimal" value="${esc(s.valorUnit)}" data-sf="valorUnit"></label>`}
-   `}}
+   ${extraH}`}}
  const ab=rotas.find(r=>r.status==='aberta');
  return header(s.passada?'Rota já feita':'Nova rota')+notice()+(!s.passada?rotas.filter(r=>r.status==='aberta').map(r=>`<button class="banner g" data-act="rotaCont" data-id="${esc(r.id)}" style="width:100%;border:0;margin-top:10px;font:inherit;text-align:left"><span style="flex:1">Rota ${esc(r.empresaNome)} de ${esc(dataBR(r.data).slice(0,5))} em andamento</span><b>Continuar</b></button>`).join(''):'')+`<div class="card col">
  <div class="small">Empresa</div><div class="chips">${empresas.map(e=>`<button class="chip ${s.empresaId===e.id?'on':''}" data-act="sEmp" data-v="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}</div>
@@ -377,7 +384,7 @@ function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first
   body=`<div class="grid2">${f('pacotes','<span class="row" style="gap:6px">Pct. carreg. '+info('pctc','Pct. carreg.')+'</span>','','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('pctc')}${cur.modoPacotes==='entregues'?'':''}${kmLine}${reg}`;if(cur.modoPacotes==='entregues')body=body.replace(/<label class="f"><span class="row" style="gap:6px">Pct\. carreg\.[\s\S]*?<\/label>/,'<span></span>')}
  if(k==='retorno'&&cur.modo==='simples'){
   if(cur.forma==='pacote')body+=`<label class="f">Pacotes entregues no dia<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
-  if(cur.forma==='hora'){const t=durMin(cur.etapas.casa?.hora,e.hora);body+=`<div class="small">Horas pagas: da saída de casa até a chegada${isFinite(t)&&t>0?' ('+durTxt(t)+')':''}.</div>`}}
+  if(cur.forma==='hora'){const t=durMin(cur.etapas.casa?.hora,e.hora);body+=horasDe(cur)>0?`<div class="small">Horas pagas: bloco de ${fmt1(horasDe(cur))}h.</div>`:`<div class="small">Horas pagas: da saída de casa até a chegada${isFinite(t)&&t>0?' ('+durTxt(t)+')':''}.</div>`}}
  if(k==='ultima'){
   if(cur.modoPacotes==='entregues')body+=`<label class="f">Pacotes entregues<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
   else body+=`<label class="f"><span class="row" style="gap:6px">Pct. dev. ${info('pctd','Pct. dev.')}</span><input inputmode="numeric" value="${esc(e.devolvidos??'')}" data-ef="ultima.devolvidos" data-live="1"></label>${tip('pctd')}<div id="entBar">${entBar()}</div>`}
@@ -431,7 +438,7 @@ function vEmpresa(){
  <button class="btn2" data-act="colar" id="colarBtn">Preencher automaticamente</button><div id="colarMsg" class="small"></div><button class="link" data-act="xtoggle" data-k="_colar" style="align-self:center">Fechar</button></div>`:``}
  <div class="card col">${fi('nome','Nome da empresa *','placeholder="JT Express"')}
  <div class="col" style="gap:6px"><div class="row" style="gap:6px;font-size:12px;color:var(--mute)">Forma de pagamento * ${info('forma','forma de pagamento')}</div>${tip('forma')}<div class="seg">${forma('pacote','Pacote')}${forma('hora','Hora')}${forma('bloco','Bloco')}</div></div>
- ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>`:`<div class="col" style="gap:6px"><div class="small">Estações (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
+ ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="small">Blocos de horas mais usados</div>${chipList('horasBlocos','4','h',true)}<div class="small">Na rota você escolhe o bloco e o app calcula: horas × valor da hora. Sem bloco, conta as horas trabalhadas.</div></div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Pagamento de feriados válidos ${info('fer','feriados')}</span>${tg('feriadosAtivo',!!E.feriadosAtivo)}</div>${tip('fer')}
  ${E.feriadosAtivo?calHtml():''}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px">Auxílio combustível</span>${tg('auxAtivo',!!E.auxAtivo)}</div>
@@ -454,7 +461,7 @@ function vEmpresa(){
  ${!E._novo?`<div class="row" style="justify-content:center"><button class="link" style="color:var(--r)" data-act="excluirEmp">Excluir empresa</button></div>`:''}`}
 function diasEx(){const n=parseInt(E.diasPagar,10);if(!isFinite(n))return'';const fim={diario:'hoje',semanal:'domingo (fim da semana)',quinzenal:'dia 15',mensal:'dia 30'}[E.ciclo]||'último dia do ciclo';
  if(E.ciclo==='quinzenal')return'Exemplo: ciclo de 1 a 15 → pagamento no dia '+(15+n)+'.';if(E.ciclo==='diario')return'Exemplo: trabalhou hoje → recebe em '+n+' dia'+(n===1?'':'s')+'.';return'Exemplo: ciclo fecha '+fim+' → pagamento '+n+' dia'+(n===1?'':'s')+' depois.'}
-function chipList(k,ph){const arr=E[k]||[];return`<div class="chips">${arr.map((x,i)=>`<button class="chip" data-act="xrm" data-k="${k}" data-i="${i}" aria-label="Remover ${esc(x)}">${esc(x)} ✕</button>`).join('')}</div><div class="row"><input id="add-${k}" placeholder="${esc(ph)}"><button class="btn2" data-act="xadd" data-k="${k}">Adicionar</button></div>`}
+function chipList(k,ph,suf,im){const arr=E[k]||[];return`<div class="chips">${arr.map((x,i)=>`<button class="chip" data-act="xrm" data-k="${k}" data-i="${i}" aria-label="Remover ${esc(x)}">${esc(x)}${suf||''} ✕</button>`).join('')}</div><div class="row"><input id="add-${k}" placeholder="${esc(ph)}" ${im?'inputmode="decimal"':''}><button class="btn2" data-act="xadd" data-k="${k}">Adicionar</button></div>`}
 function calHtml(){const d=calMes||(calMes=new Date(new Date().getFullYear(),new Date().getMonth(),1));const y=d.getFullYear(),m=d.getMonth();const n=new Date(y,m+1,0).getDate(),off=new Date(y,m,1).getDay();
  const fer=new Map((E.feriados||[]).map(f=>[f.data,f.valor]));const key=dd=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';for(let dd=1;dd<=n;dd++){const k=key(dd);const on=calSel.has(k)||fer.has(k);cells+=`<button class="${on?'on':''}" data-act="calDia" data-d="${k}" aria-pressed="${on}" ${fer.has(k)&&!calSel.has(k)?'style="opacity:.75"':''}>${dd}</button>`}
@@ -501,6 +508,7 @@ function saveEmp(e){const c={...e};delete c._novo;delete c._colar;return base?wr
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.sf!=null&&startForm){startForm[t.dataset.sf]=t.value;if(t.dataset.sf==='data'){render();return}
   if(t.dataset.sf==='horSel'){if(t.value&&t.value!=='outro'){const[i,f]=t.value.split('-');startForm.inicio=i;startForm.fim=f}else if(t.value==='outro'){startForm.inicio='';startForm.fim=''}render();return}
+  if(t.dataset.sf==='horas'||t.dataset.sf==='valorUnit'){const emp=getEmp(startForm.empresaId);const h=dec(startForm.horas);let vu=valorDia(emp,startForm.data);if(!isFinite(vu))vu=dec(startForm.valorUnit);const a=$('#sHp'),b=$('#sVb');if(a)a.textContent=h>0?fmt1(h)+'h':'—';if(b)b.textContent=h>0&&vu>0?brl(h*vu):'—';return}
   if(['inicio','fim','valor'].includes(t.dataset.sf)){const d=durMin(startForm.inicio,startForm.fim),vh=dec(startForm.valor)/(d/60);const a=$('#sDur'),b=$('#sVh');if(a)a.textContent=durTxt(d);if(b)b.textContent=isFinite(vh)&&vh>0?brl(vh):'—'}return}
  if(t.dataset.ef&&cur){const[k,f]=t.dataset.ef.split('.');cur.etapas[k]=cur.etapas[k]||{};cur.etapas[k][f]=t.value;saveRota(false);
   if(f==='devolvidos'||f==='pacotes'){const b=$('#entBar');if(b)b.innerHTML=entBar()}passRes();
@@ -521,6 +529,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='chipMais'){chipExp[v]=true;render();return}
  if(a==='chipNovo'){if(v==='sEst'){S._novaEst=true;S.estacao=''}else if(v==='sHor'){S._novoHor=true;S.inicio='';S.fim=''}else if(v==='regPick'){cur._novaReg=true;cur.etapas.carregado=cur.etapas.carregado||{};cur.etapas.carregado.regiao=''}render();return}
  if(a==='sHor'){const[i,f]=v.split('-');S.inicio=i;S.fim=f;S._novoHor=false;render();return}
+ if(a==='sHoras'){S.horas=v;S._outraH=false;render();return}
+ if(a==='sHorasOutra'){S._outraH=true;S.horas='';render();return}
  if(a==='sModo'){S.modoPacotes=v;render();return}
  if(a==='iniciar'){const emp=getEmp(S.empresaId);const er=$('#sErr');if(S.data===hoje()&&rotas.some(r=>r.status==='aberta')){er.textContent='Já existe uma rota em andamento. Conclua ou exclua essa rota antes, ou escolha outra data.';return}rotaHome=false;if(!emp){er.textContent='Escolha a empresa.';return}
   const r={id:uidGen(),data:S.data||hoje(),empresaId:emp.id,empresaNome:emp.nome,forma:emp.forma,status:'aberta',etapas:{},modo:S.modo==='simples'?'simples':'detalhado',modoPacotes:emp.forma==='pacote'?S.modoPacotes:'carregados',consumo:cfg.consumo,preco:cfg.preco,criado:Date.now(),
@@ -530,7 +540,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
    r.bloco={estacao:S.estacao.trim(),inicio:S.inicio,fim:S.fim,valor:S.valor};
    if(!(e2.estacoes||[]).includes(r.bloco.estacao)){e2.estacoes=[...(e2.estacoes||[]),r.bloco.estacao];empMud=true}
    const hk=S.inicio+'-'+S.fim;if(!(e2.horarios||[]).includes(hk)){e2.horarios=[...(e2.horarios||[]),hk];empMud=true}}
-  else{let vd=valorDia(emp,r.data);if(!isFinite(vd)){vd=dec(S.valorUnit);if(!isFinite(vd)){er.textContent='Informe o valor.';return}if(isDomingo(r.data))e2.valorDomingo=S.valorUnit;else e2.valorSemana=S.valorUnit;empMud=true}r.valorUnit=String(vd).replace('.',',')}
+  else{let vd=valorDia(emp,r.data);if(!isFinite(vd)){vd=dec(S.valorUnit);if(!isFinite(vd)){er.textContent='Informe o valor.';return}if(isDomingo(r.data))e2.valorDomingo=S.valorUnit;else e2.valorSemana=S.valorUnit;empMud=true}r.valorUnit=String(vd).replace('.',',');
+   if(emp.forma==='hora'&&S.horas){const h=dec(S.horas);if(!(h>0&&h<=24)){er.textContent='Informe as horas do bloco em número, ex.: 4.';return}r.horasBloco=String(h).replace('.',',');const hv=r.horasBloco;if(!(e2.horasBlocos||['6','4','3','2','1']).includes(hv)){e2.horasBlocos=[...(e2.horasBlocos&&e2.horasBlocos.length?e2.horasBlocos:['6','4','3','2','1']),hv];empMud=true}}}
   if(empMud)saveEmp(e2);
   if(r.data>hoje()){r.status='agendada';cur=null;startForm=null;saveRota0(r);location.hash='#inicio';render();return}
   {const ag=rotas.find(x=>x.status==='agendada'&&x.empresaId===r.empresaId&&x.data===r.data);if(ag)r._substitui=ag.id}
@@ -570,6 +581,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='xset'){E[b.dataset.k]=b.dataset.k==='nf'?v==='1':v;render();return}
  if(a==='xtoggle'){E[b.dataset.k]=!E[b.dataset.k];render();return}
  if(a==='xadd'){const k=b.dataset.k;const inp=$('#add-'+k);const val=inp.value.trim();if(!val)return;if(k==='horarios'&&!/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(val.replace(/[–\s]/g,m=>m==='–'?'-':''))){$('#xErr').textContent='Use o formato 19:00-22:30.';return}
+  if(k==='horasBlocos'){const h=dec(val.replace(/h/i,''));if(!(h>0&&h<=24)){$('#xErr').textContent='Informe as horas em número, ex.: 4.';return}const hv=String(h).replace('.',',');if(!(E[k]||[]).includes(hv))E[k]=[...(E[k]||[]),hv];render();return}
   E[k]=[...(E[k]||[]),k==='horarios'?val.replace(/\s/g,'').replace('–','-'):val];render();return}
  if(a==='xrm'){const k=b.dataset.k;E[k]=(E[k]||[]).filter((_,i)=>i!==+b.dataset.i);render();return}
  if(a==='calNav'){calMes=new Date(calMes.getFullYear(),calMes.getMonth()+(+v),1);render();return}
