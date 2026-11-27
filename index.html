@@ -637,11 +637,15 @@ const bioKey=()=>'bio-'+uid;
 try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
 function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
 function permRetry(){if(dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
-function vAguarda(){const exp=libView==='expirado';return`<div class="col" style="gap:14px;padding-top:40px"><div style="font:600 24px 'Space Grotesk',sans-serif">${exp?'Acesso vencido':'Aguardando liberação'}</div>
- <div class="card col"><div>${exp?'O acesso da conta <b>'+esc(userEmail)+'</b> venceu. Fale com quem te passou o app para renovar.':'Sua conta <b>'+esc(userEmail)+'</b> foi criada. Agora é só aguardar a liberação de quem te passou o app.'}</div>
+function vAguarda(){return`<div class="col" style="gap:14px;padding-top:40px"><div style="font:600 24px 'Space Grotesk',sans-serif">Vagas preenchidas</div>
+ <div class="card col"><div>O app está em teste com um número limitado de pessoas, e as vagas estão preenchidas no momento. Sua conta <b>${esc(userEmail)}</b> foi criada; fale com quem te passou o app.</div>
  <button class="btn" data-act="libRecheck">Verificar de novo</button></div>
  <div class="col" style="align-items:center"><button class="link" data-act="libSair">Sair da conta</button></div></div>`}
-async function checkLib(fs,u){try{const s=await fs.doc('liberados/'+(u.email||'').toLowerCase()).get();if(!s.exists){libView='aguarda';return false}const d=s.data()||{};const ate=d.ate&&d.ate.toDate?d.ate.toDate():null;if(ate&&ate<new Date()){libView='expirado';return false}libView='';return true}catch(e){return true}}
+async function checkLib(fs,u){const ids=['1','2','3','4','5','6','7','8','9','10'];
+ try{const snaps=await Promise.all(ids.map(i=>fs.doc('vagas/'+i).get()));
+  if(snaps.some(x=>x.exists&&(x.data()||{}).uid===u.uid)){libView='';return true}
+  for(let j=0;j<ids.length;j++){if(snaps[j].exists)continue;try{await fs.doc('vagas/'+ids[j]).set({uid:u.uid,em:firebase.firestore.FieldValue.serverTimestamp()});libView='';return true}catch(e){if(e&&e.code!=='permission-denied')return true}}
+  libView='esgotado';return false}catch(e){return true}}
 function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
  <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>

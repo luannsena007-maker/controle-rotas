@@ -1,21 +1,28 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Lista de liberados: documento com o e-mail da pessoa (minúsculas).
-    // Campo opcional "ate" (timestamp): depois dessa data o acesso vence.
-    function liberado() {
-      let p = /databases/$(database)/documents/liberados/$(request.auth.token.email);
-      return exists(p) && (!('ate' in get(p).data) || get(p).data.ate > request.time);
+    // Limite de usuários: vagas 1, 2 e 3. Para aumentar, acrescente a vaga nas duas listas abaixo.
+    function dono(n) {
+      let p = /databases/$(database)/documents/vagas/$(n);
+      return exists(p) && get(p).data.uid == request.auth.uid;
     }
-    match /liberados/{email} {
-      allow read: if request.auth != null && request.auth.token.email == email;
-      allow write: if false;
+    function temVaga() {
+      return dono('1') || dono('2') || dono('3');
     }
-    // Cada pessoa só acessa os próprios dados: e-mail confirmado e liberado.
+    match /vagas/{n} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && n in ['1', '2', '3']
+                    && request.resource.data.uid == request.auth.uid
+                    && !temVaga();
+      allow update, delete: if false;
+    }
+    // Cada pessoa só acessa os próprios dados: e-mail confirmado e com vaga.
     match /data/users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId
                          && request.auth.token.email_verified == true
-                         && liberado();
+                         && temVaga();
     }
     match /{document=**} {
       allow read, write: if false;
