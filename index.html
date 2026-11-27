@@ -101,8 +101,9 @@ const durTxt=m=>isFinite(m)?(Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,
 const dataBR=d=>d?d.split('-').reverse().join('/'):'';
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DEF_CFG={consumo:'10,4',preco:'5,97'};
+const ETAPA_PCT=['pacotes','Pacotes'];
 const ETAPAS=[['casa','Saí de casa'],['base','Cheguei na base'],['carregado','Saí carregado'],['ultima','Última entrega'],['retorno','Cheguei em casa']];
-const ET=r=>r&&r.modo==='simples'?ETAPAS.filter(([k])=>k==='casa'||k==='retorno'):ETAPAS;
+const ET=r=>r&&r.modo==='simples'?[ETAPAS[0],ETAPA_PCT,ETAPAS[4]]:ETAPAS;
 const INFO={
 pctc:'Pct. carreg. = pacotes carregados na saída da base.',
 pctd:'Pct. dev. = pacotes devolvidos: os que voltaram sem entregar.',
@@ -130,7 +131,7 @@ const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return
 const empRef=id=>base.collection('empresas').doc(id);
 const rotaRef=id=>base.collection('rotas').doc(id);
 const info=(k,label)=>`<button type="button" class="i" data-info="${k}" aria-label="O que é ${esc(label)}?">i</button>`;
-const tip=k=>openInfo.has(k)?`<div class="tip">${esc(INFO[k])}</div>`:'';
+const tip=k=>'';
 const getEmp=id=>empresas.find(e=>e.id===id);
 const isDomingo=d=>new Date(d+'T12:00:00').getDay()===0;
 function valorDia(emp,d){if(!emp)return NaN;if(emp.feriadosAtivo){const f=(emp.feriados||[]).find(x=>x.data===d);if(f&&isFinite(dec(f.valor)))return dec(f.valor)}
@@ -138,8 +139,8 @@ function valorDia(emp,d){if(!emp)return NaN;if(emp.feriadosAtivo){const f=(emp.f
 function calc(r){const e=r.etapas||{};const k=x=>numKm(e[x]?.km);const simp=r.modo==='simples';
  const pz=pausaTot(r);let kmRota=simp?NaN:k('ultima')-k('base');let kmDia=k('retorno')-k('casa');
  let tRota=simp?durMin(e.casa?.hora,e.retorno?.hora):durMin(e.base?.hora,e.ultima?.hora);kmRota-=pz.km;kmDia-=pz.km;tRota-=pz.min;
- let entregues=NaN;if(simp||r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
- const carreg=(simp||r.modoPacotes==='entregues')?NaN:num(e.carregado?.pacotes);
+ const sp=simp&&isFinite(num(e.pacotes?.carregados));let entregues=NaN;if(sp){const dv=num(e.pacotes.devolvidos);entregues=num(e.pacotes.carregados)-(isFinite(dv)?dv:0)}else if(simp||r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
+ const carreg=sp?num(e.pacotes.carregados):(simp||r.modoPacotes==='entregues')?NaN:num(e.carregado?.pacotes);
  let ganho=NaN;if(r.forma==='bloco')ganho=dec(r.bloco?.valor);else if(r.forma==='pacote')ganho=entregues*dec(r.valorUnit);else if(r.forma==='hora')ganho=(dec(r.horasBloco)>0?dec(r.horasBloco):tRota/60)*dec(r.valorUnit);
  if(r.ganhoFixo!=null&&r.ganhoFixo!=='')ganho=dec(r.ganhoFixo);
  let aux=0;if(r.auxFixo!=null&&r.auxFixo!==''){aux=dec(r.auxFixo)||0}else if(r.auxilio?.ativo){aux=r.auxilio.tipo==='km'?((simp?kmDia:kmRota)>0?(simp?kmDia:kmRota):0)*dec(r.auxilio.valor):dec(r.auxilio.valor);if(!isFinite(aux))aux=0}
@@ -184,7 +185,7 @@ function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[
 function calcLitros(a){const l=dec(a.litros);if(isFinite(l))return l;const v=dec(a.valor),p=dec(a.preco);return v>0&&p>0?v/p:NaN}
 function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFinite(l)&&p>0&&!isFinite(v))return'Valor total calculado: '+brl(l*p);if(!isFinite(l)&&v>0&&p>0)return'Litros calculados: '+fmt2(v/p)+' L';return''}
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');return f}
-function render(){
+function render(){{const p=document.getElementById('infoPop');if(p)p.remove()}
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
  const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
  {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView||libView)?'none':''}
@@ -364,7 +365,7 @@ function vRotaInicio(){
  ${s.data>hoje()?`<div class="banner g">Rota para um dia futuro: fica agendada e aparece no Início. No dia, é só tocar em Começar.</div>`:''}
  <button class="btn" data-act="iniciar">${s.data<hoje()?'Preencher rota já feita':s.data>hoje()?'Agendar':'Começar rota'}</button>
  ${startForm&&startForm.passada?`<button class="link" data-act="cancelPass" style="align-self:center">Cancelar</button>`:''}</div>${agendHtml(rotas.find(r=>r.status==='aberta'))}<p class="small">Blocos agendados não entram nos cálculos até a rota ser registrada.</p>`}
-function modoHtml(sel){const m=sel==='simples'?'simples':'detalhado';return`<div class="col" style="gap:6px"><div class="small">Como registrar</div><div class="chips sm"><button class="chip ${m==='detalhado'?'on':''}" data-act="modoRota" data-v="detalhado">Detalhado</button><button class="chip ${m==='simples'?'on':''}" data-act="modoRota" data-v="simples">Simplificado</button></div><div class="small">${m==='simples'?'Só o km e a hora de saída e de chegada em casa.':'Todas as etapas: casa, base, carregado, última entrega e retorno.'}</div></div>`}
+function modoHtml(sel){const m=sel==='simples'?'simples':'detalhado';return`<div class="col" style="gap:6px"><div class="small">Como registrar</div><div class="chips sm"><button class="chip ${m==='detalhado'?'on':''}" data-act="modoRota" data-v="detalhado">Detalhado</button><button class="chip ${m==='simples'?'on':''}" data-act="modoRota" data-v="simples">Simplificado</button></div><div class="small">${m==='simples'?'3 etapas: saída de casa, pacotes (carregados e devolvidos) e chegada em casa.':'Todas as etapas: casa, base, carregado, última entrega e retorno.'}</div></div>`}
 function chipsSm(lista,sel,act,field,showInput,ph,kind,lab){const MAX=8;const exp=chipExp[act];const vis=exp?lista:lista.slice(0,MAX);
  const inp=showInput&&ph?(kind==='sf'?`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-sf="${field}" style="height:40px">`:`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-ef="carregado.regiao" data-live="1" style="height:40px" autocomplete="off">`):'';
  return`<div class="chips sm">${vis.map(x=>`<button class="chip ${x===sel?'on':''}" data-act="${act}" data-v="${esc(x)}">${esc(lab?lab(x):x)}</button>`).join('')}${lista.length>MAX&&!exp?`<button class="chip add" data-act="chipMais" data-v="${act}">+${lista.length-MAX} mais</button>`:''}${lista.length?`<button class="chip add" data-act="chipNovo" data-v="${act}">+ ${act==='sHor'?'Outro horário':'Nova'}</button>`:''}</div>${inp}`}
@@ -373,7 +374,7 @@ function horaHtml(k,e,pass){if(pass||e.horaEdit)return`<label class="f"><span cl
  return`<div class="f" style="font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:4px"><span class="row" style="min-height:22px">Hora</span><button type="button" class="btn2" data-act="horaEdit" data-k="${k}" aria-label="Mudar a hora" style="height:44px;width:100%;text-align:left;display:flex;align-items:center;gap:6px"><b style="color:var(--ink);flex:1">${e.hora&&(e.ok||e.horaEdit)?esc(e.hora):'Agora'}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--mute)"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`}
 function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first=ET(cur).findIndex(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);const pass=!!cur.passada;const isCur=pass||edit===k||(edit==null&&i===first);
  const st=e.ok?'ok':isCur?'cur':'off';
- let resumo=[];if(e.hora)resumo.push(e.hora);if(e.km)resumo.push('km '+e.km);if(k==='carregado'){if(e.pacotes)resumo.push(e.pacotes+' pct.');if(e.regiao)resumo.push(e.regiao)}if(k==='ultima'&&e.devolvidos)resumo.push(e.devolvidos+' dev.');if(k==='base'&&isFinite(numKm(e.km)-numKm(cur.etapas.casa?.km)))resumo.push('ida: '+(numKm(e.km)-numKm(cur.etapas.casa?.km))+' km');
+ let resumo=[];if(e.hora)resumo.push(e.hora);if(e.km)resumo.push('km '+e.km);if(k==='carregado'){if(e.pacotes)resumo.push(e.pacotes+' pct.');if(e.regiao)resumo.push(e.regiao)}if(k==='ultima'&&e.devolvidos)resumo.push(e.devolvidos+' dev.');if(k==='pacotes'){resumo=[];if(e.carregados)resumo.push(e.carregados+' carreg.');resumo.push((e.devolvidos||0)+' dev.')}if(k==='base'&&isFinite(numKm(e.km)-numKm(cur.etapas.casa?.km)))resumo.push('ida: '+(numKm(e.km)-numKm(cur.etapas.casa?.km))+' km');
  if(!isCur)return`<div class="step"><div class="dot ${st}">${e.ok?'✓':i+1}</div><div style="flex:1"><div style="font-weight:600;font-size:14px;${e.ok?'':'color:var(--mute)'}">${label}</div><div class="small">${e.ok?esc(resumo.join(' · ')):(e.pulado?'Para preencher depois':'Pendente')}</div></div>${(e.ok||e.pulado||i<first)&&!travada(cur)?`<button class="link" data-act="corrigir" data-k="${k}">${e.ok?'Corrigir':'Preencher'}</button>`:''}</div>`;
  const emp=getEmp(cur.empresaId)||{};const f=(fk,lab,ph,ex='')=>`<label class="f">${lab}<input ${ex} value="${esc(e[fk]??'')}" placeholder="${esc(ph||'')}" data-ef="${k}.${fk}"></label>`;
  let body=`<div class="grid2">${f('km','<span class="row" style="gap:6px">Km no painel '+info('km','km')+'</span>','87.579','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('km')}`;
@@ -385,8 +386,8 @@ function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first
    reg=`<div class="col" style="gap:6px"><div class="small">Região</div>${chipsSm(lista,e.regiao||'','regPick','',cur._novaReg||!lista.length||(e.regiao&&!lista.includes(e.regiao)),'Nova região','ef')}<div id="regSug" class="small">${nova?`“${esc(e.regiao)}” será adicionada às regiões da empresa`:''}</div></div>`}
   const kb=cur.etapas.base?.km;const kmLine=cur.kmCarrEdit?f('km','Km no painel','','inputmode="numeric"'):`<div class="row small" style="min-height:32px">Km: ${kb?'igual ao da base ('+esc(kb)+')':'o mesmo da chegada na base'}<button class="link" data-act="kmCarrEdit">Mudar</button></div>`;
   body=`<div class="grid2">${f('pacotes','<span class="row" style="gap:6px">Pct. carreg. '+info('pctc','Pct. carreg.')+'</span>','','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('pctc')}${cur.modoPacotes==='entregues'?'':''}${kmLine}${reg}`;if(cur.modoPacotes==='entregues')body=body.replace(/<label class="f"><span class="row" style="gap:6px">Pct\. carreg\.[\s\S]*?<\/label>/,'<span></span>')}
+ if(k==='pacotes'){body=`<div class="grid2"><label class="f"><span class="row" style="gap:6px">Pct. carreg. ${info('pctc','Pct. carreg.')}</span><input inputmode="numeric" value="${esc(e.carregados??'')}" data-ef="pacotes.carregados" data-live="1"></label><label class="f"><span class="row" style="gap:6px">Pct. dev. ${info('pctd','Pct. dev.')}</span><input inputmode="numeric" value="${esc(e.devolvidos??'')}" placeholder="0" data-ef="pacotes.devolvidos" data-live="1"></label></div><div id="entBar">${entBar()}</div>${cur.forma==='pacote'?`<div class="banner a" style="margin:0;font-size:12px">A empresa permite nova tentativa de entrega em outro dia? Não conte esses pacotes como devolvidos nem nos carregados deste dia: corrija o “Pct. carreg.” e registre uma nova rota no dia seguinte.</div>`:''}`}
  if(k==='retorno'&&cur.modo==='simples'){
-  if(cur.forma==='pacote')body+=`<label class="f">Pacotes entregues no dia<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
   if(cur.forma==='hora'){const t=durMin(cur.etapas.casa?.hora,e.hora);body+=horasDe(cur)>0?`<div class="small">Horas pagas: bloco de ${fmt1(horasDe(cur))}h.</div>`:`<div class="small">Horas pagas: da saída de casa até a chegada${isFinite(t)&&t>0?' ('+durTxt(t)+')':''}.</div>`}}
  if(k==='ultima'){
   if(cur.modoPacotes==='entregues')body+=`<label class="f">Pacotes entregues<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
@@ -401,7 +402,7 @@ function vRotaAberta(){
  return (cur.status==='fechada'?header('Rota de '+esc(dataBR(cur.data)),'rotas'):`<div class="row" style="margin-bottom:4px"><button class="btn2" data-act="rotaHome" aria-label="Voltar para Rotas" style="width:44px;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="flex:1">${cur.passada?'Rota de '+esc(dataBR(cur.data)):'Rota de hoje'}</h1></div>`)+`<div id="savestate" style="min-height:18px">${cur.status==='rascunho'?'<span class="small">A rota começa quando você registrar o km de saída de casa.</span>':''}</div>${notice()}
  <div class="card row"><div style="width:40px;height:40px;border-radius:10px;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">${esc((cur.empresaNome||'?').slice(0,2).toUpperCase())}</div><div style="flex:1"><div style="font-weight:600">${esc(cur.empresaNome)}</div><div class="small">${sub}</div></div><label class="f" style="width:150px">Data<input type="date" value="${esc(cur.data)}" data-rf="data" ${travada(cur)?'disabled':''}></label></div>
  ${travada(cur)?`<div class="banner g" style="margin-top:10px">Rota paga: o ciclo fechou e o pagamento foi recebido, então ela não pode mais ser alterada nem excluída.${pagMap()[cur.id]&&pagMap()[cur.id].pagto.slice(0,7)===hoje().slice(0,7)?' Se marcou como pago por engano, toque em “Desfazer” em Pagamentos (só vale para pagamentos deste mês).':''}</div>`:''}
- ${cur.status!=='fechada'&&!['base','carregado','ultima','retorno'].some(x=>cur.etapas[x]?.ok)?`<div class="card">${modoHtml(cur.modo)}</div>`:''}${pausaAberta(cur)?pausaHtml():''}<div class="card" style="padding:2px 14px">${ET(cur).map(([k,l],i)=>stepHtml(k,l,i)).join('')}</div>${pausaAberta(cur)?'':pausaHtml()}
+ ${cur.status!=='fechada'&&!['base','carregado','ultima','retorno','pacotes'].some(x=>cur.etapas[x]?.ok)?`<div class="card">${modoHtml(cur.modo)}</div>`:''}${pausaAberta(cur)?pausaHtml():''}<div class="card" style="padding:2px 14px">${ET(cur).map(([k,l],i)=>stepHtml(k,l,i)).join('')}</div>${pausaAberta(cur)?'':pausaHtml()}
  ${cur.passada?`<div id="passErr" class="err" style="margin-top:10px"></div><button class="btn" style="margin-top:10px" data-act="salvarPass">Salvar rota</button><div id="passRes">${resumoHtml(c).replace(/<button[\s\S]*?<\/button>/,'')}</div>`:(done||cur.status==='fechada')?resumoHtml(c):(()=>{const pend=ET(cur).filter(([x])=>cur.etapas[x]?.pulado&&!cur.etapas[x]?.ok);const resto=ET(cur).some(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);return pend.length&&!resto?`<div class="banner a" style="margin-top:12px">Falta completar: ${esc(pend.map(p=>p[1]).join(', '))}. Toque em “Preencher” na etapa para concluir a rota.</div>`:`<p class="small" style="text-align:center">Esqueceu algum momento? Toque em “Preencher depois” e complete quando puder.</p>`})()}
  ${juntarHtml()}<div class="row" style="justify-content:center;margin-top:14px;gap:16px">${cur.status==='aberta'&&!cur.passada?`<button class="link" data-act="novaPass">Registrar rota de outro dia</button>`:''}${travada(cur)?'':`<button class="link" style="color:var(--r)" data-act="excluirRota">Excluir esta rota</button>`}</div>`}
 function pzEmRota(){return cur.modo==='simples'?(cur.etapas.casa?.ok&&!cur.etapas.retorno?.ok):(cur.etapas.carregado?.ok&&!cur.etapas.ultima?.ok)}
@@ -421,9 +422,10 @@ function juntarCands(){if(!cur||cur.status!=='fechada'||cur.passada||travada(cur
 const hIni0=r=>r.etapas?.casa?.hora||r.etapas?.base?.hora||'';
 function juntarRotas(a0,b0){const[A,B]=[a0,b0].sort((x,y)=>(x.data+hIni0(x)).localeCompare(y.data+hIni0(y)));const a=JSON.parse(JSON.stringify(A)),b=JSON.parse(JSON.stringify(B));const m=a;const simp=a.modo==='simples';
  const ea=a.etapas||{},eb=b.etapas||{};const fimA=ea.retorno?.km?ea.retorno:ea.ultima||{};const iniB=eb.casa?.km?eb.casa:eb.base||{};
- m.etapas=simp?{casa:ea.casa,retorno:eb.retorno}:{casa:ea.casa,base:ea.base,carregado:{...(ea.carregado||{})},ultima:{...(eb.ultima||{})},retorno:eb.retorno};
+ m.etapas=simp?{casa:ea.casa,pacotes:{...(ea.pacotes||{})},retorno:eb.retorno}:{casa:ea.casa,base:ea.base,carregado:{...(ea.carregado||{})},ultima:{...(eb.ultima||{})},retorno:eb.retorno};
  const rb=eb.carregado?.regiao,ra=ea.carregado?.regiao;if(!simp&&rb&&ra&&rb.trim().toLowerCase()!==ra.trim().toLowerCase())m.etapas.carregado.regiao=ra+' / '+rb;else if(!simp&&rb&&!ra)m.etapas.carregado.regiao=rb;
  if(!simp&&a.modoPacotes!=='entregues'){const sm=(x,y)=>{const u=num(x),v=num(y);return isFinite(u)||isFinite(v)?String((isFinite(u)?u:0)+(isFinite(v)?v:0)):''};const cp=sm(ea.carregado?.pacotes,eb.carregado?.pacotes);if(cp!=='')m.etapas.carregado.pacotes=cp;const dv=sm(ea.ultima?.devolvidos,eb.ultima?.devolvidos);if(dv!=='')m.etapas.ultima.devolvidos=dv}
+ if(simp){const sm=(x,y)=>{const u=num(x),v=num(y);return isFinite(u)||isFinite(v)?String((isFinite(u)?u:0)+(isFinite(v)?v:0)):''};const cp=sm(ea.pacotes?.carregados,eb.pacotes?.carregados),dv=sm(ea.pacotes?.devolvidos,eb.pacotes?.devolvidos);if(cp!==''){m.etapas.pacotes.carregados=cp;m.etapas.pacotes.ok=true}if(dv!=='')m.etapas.pacotes.devolvidos=dv}
  if(simp||a.modoPacotes==='entregues'){const s=(num(a.entregues)||0)+(num(b.entregues)||0);if(isFinite(num(a.entregues))||isFinite(num(b.entregues)))m.entregues=String(s)}
  m.pausas=[...(a.pausas||[]),{km:fimA.km||'',hora:fimA.hora||'',kmVolta:iniB.km||'',horaVolta:iniB.hora||''},...(b.pausas||[])];
  const sumF=f=>{if((a[f]==null||a[f]==='')&&(b[f]==null||b[f]===''))return;const v=x=>x[f]!=null&&x[f]!==''?dec(x[f]):(f==='ganhoFixo'?calc(x).ganho:calc(x).aux);m[f]=String(Math.round(((v(A)||0)+(v(B)||0))*100)/100).replace('.',',')};sumF('ganhoFixo');sumF('auxFixo');
@@ -551,7 +553,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
   if(t.dataset.sf==='horas'||t.dataset.sf==='valorUnit'){const emp=getEmp(startForm.empresaId);const h=dec(startForm.horas);let vu=valorDia(emp,startForm.data);if(!isFinite(vu))vu=dec(startForm.valorUnit);const a=$('#sHp'),b=$('#sVb');if(a)a.textContent=h>0?fmt1(h)+'h':'—';if(b)b.textContent=h>0&&vu>0?brl(h*vu):'—';return}
   if(['inicio','fim','valor'].includes(t.dataset.sf)){const d=durMin(startForm.inicio,startForm.fim),vh=dec(startForm.valor)/(d/60);const a=$('#sDur'),b=$('#sVh');if(a)a.textContent=durTxt(d);if(b)b.textContent=isFinite(vh)&&vh>0?brl(vh):'—'}return}
  if(t.dataset.ef&&cur){const[k,f]=t.dataset.ef.split('.');cur.etapas[k]=cur.etapas[k]||{};cur.etapas[k][f]=t.value;saveRota(false);
-  if(f==='devolvidos'||f==='pacotes'){const b=$('#entBar');if(b)b.innerHTML=entBar()}passRes();
+  if(f==='devolvidos'||f==='pacotes'||f==='carregados'){const b=$('#entBar');if(b)b.innerHTML=entBar()}passRes();
   if(f==='regiao'){const emp=getEmp(cur.empresaId)||{};const lista=emp.regioes||[];const q=t.value.trim().toLowerCase();const sug=lista.filter(x=>!q||x.toLowerCase().includes(q)).slice(0,6);const nova=q&&!lista.some(x=>x.toLowerCase()===q);const el=$('#regSug');if(el)el.textContent=nova?'“'+t.value+'” será adicionada às regiões da empresa':''}return}
  if(t.dataset.pz){pzForm=pzForm||{full:false};pzForm[t.dataset.pz]=t.value;return}
  if(t.dataset.rf&&cur){if(travada(cur))return;cur[t.dataset.rf]=t.value;saveRota(false);passRes();return}
@@ -560,8 +562,13 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.af&&A){A[t.dataset.af]=t.value;const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
  if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}return}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
-document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act],[data-info]');if(!b)return;
- if(b.dataset.info){const k=b.dataset.info;openInfo.has(k)?openInfo.delete(k):openInfo.add(k);render();return}
+document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]')){const p=document.getElementById('infoPop');if(p)p.remove()}const b=ev.target.closest('[data-act],[data-info]');if(!b)return;
+ if(b.dataset.info){const k=b.dataset.info;const old=document.getElementById('infoPop');const same=old&&old.dataset.k===k;if(old)old.remove();if(same)return;
+  const r=b.getBoundingClientRect();const w=Math.min(280,window.innerWidth-24);const pop=document.createElement('div');pop.id='infoPop';pop.dataset.k=k;pop.setAttribute('role','tooltip');pop.textContent=INFO[k]||'';
+  let left=r.left+r.width/2-w/2;left=Math.max(12,Math.min(left,window.innerWidth-w-12));const ax=r.left+r.width/2-left;
+  pop.style.cssText=`position:absolute;z-index:60;width:${w}px;left:${left+window.scrollX}px;top:${r.bottom+window.scrollY+10}px;background:#1d2b24;color:#fff;font-size:13px;line-height:1.45;border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25)`;
+  const ar=document.createElement('span');ar.style.cssText=`position:absolute;top:-6px;left:${ax-6}px;width:12px;height:12px;background:#1d2b24;transform:rotate(45deg)`;pop.appendChild(ar);document.body.appendChild(pop);
+  if(pop.getBoundingClientRect().bottom>window.innerHeight-70){pop.style.top=(r.top+window.scrollY-pop.offsetHeight-10)+'px';ar.style.top='';ar.style.bottom='-6px'}return}
  const a=b.dataset.act,v=b.dataset.v;
  const S=startForm;
  if(a==='modoRota'){const m=v==='simples'?'simples':'detalhado';cfg={...cfg,modoReg:m};ls.set('cfg',cfg);if(base)write(base,{...cfg,tipo:'config'});const naAb=view==='rota'&&!rotaHome&&cur&&!(startForm&&startForm.passada&&!cur.passada);if(naAb){cur.modo=m;edit=null;saveRota(false)}else if(startForm)startForm.modo=m;render();return}
@@ -590,6 +597,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='novaPass'){cur=null;startForm={empresaId:empresas.length===1?empresas[0].id:'',data:'',estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',passada:true};location.hash='#rota';render();return}
  if(a==='cancelPass'){startForm=null;location.hash='#rotas';return}
  if(a==='salvarPass'){const er=$('#passErr');const e=cur.etapas;['casa','base','carregado','ultima','retorno'].forEach(k=>e[k]=e[k]||{});
+  if(cur.modo==='simples'){e.pacotes=e.pacotes||{};const fl=[];if(!isFinite(numKm(e.casa.km)))fl.push('km da saída de casa');if(!isFinite(numKm(e.retorno.km)))fl.push('km da chegada em casa');if(cur.forma==='pacote'&&!isFinite(num(e.pacotes.carregados)))fl.push('pacotes carregados');if(cur.forma==='hora'&&!(horasDe(cur)>0)&&(!e.casa.hora||!e.retorno.hora))fl.push('horários de saída e chegada');
+   if(fl.length){er.textContent='Falta: '+fl.join(', ')+'.';return}if(numKm(e.retorno.km)<numKm(e.casa.km)){er.textContent='O km da chegada está menor que o da saída. Confira.';return}
+   e.casa.ok=true;e.retorno.ok=true;if(isFinite(num(e.pacotes.carregados)))e.pacotes.ok=true;cur.status='fechada';delete cur.passada;saveRota(true);ls.rm('rota-'+cur.id);cur=null;location.hash='#rotas';return}
   if(!e.carregado.km&&e.base.km)e.carregado.km=e.base.km;
   const faltam=[];if(!isFinite(numKm(e.base.km)))faltam.push('km da base');if(!isFinite(numKm(e.ultima.km)))faltam.push('km da última entrega');if(cur.forma==='pacote'&&cur.modoPacotes!=='entregues'&&!isFinite(num(e.carregado.pacotes)))faltam.push('pacotes carregados');if(cur.forma==='pacote'&&cur.modoPacotes==='entregues'&&!isFinite(num(cur.entregues)))faltam.push('pacotes entregues');if(cur.forma==='hora'&&(!e.base.hora||!e.ultima.hora))faltam.push('horários da base e da última entrega');
   if(faltam.length){er.textContent='Falta: '+faltam.join(', ')+'.';return}
@@ -605,6 +615,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='regPick'){cur._novaReg=false;cur.etapas.carregado=cur.etapas.carregado||{};cur.etapas.carregado.regiao=v;saveRota(true);render();return}
  if(a==='registrar'){const k=b.dataset.k;const e=cur.etapas[k]=cur.etapas[k]||{};const er=$('#stErr');
   if(pausaAberta(cur)&&(k==='ultima'||k==='retorno')){er.textContent='A rota está pausada. Toque em “Retomar rota” antes.';return}
+  if(k==='pacotes'){const c=num(e.carregados),d=num(e.devolvidos);if(!isFinite(c)){er.textContent='Informe os pacotes carregados.';return}if(isFinite(d)&&d>c){er.textContent='Os devolvidos são mais que os carregados. Confira.';return}
+   e.ok=true;delete e.pulado;edit=null;const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}saveRota(true);render();return}
   if(k==='carregado'&&!cur.kmCarrEdit&&cur.etapas.base?.km)e.km=cur.etapas.base.km;
   if(!e.km||!isFinite(numKm(e.km))){er.textContent=k==='carregado'?'Registre antes a chegada na base (o km é o mesmo).':'Informe o km do painel.';return}if(!e.horaEdit||!e.hora)e.hora=e.horaEdit&&e.hora?e.hora:(e.ok&&e.hora?e.hora:agora());delete e.horaEdit;
   const prev=ET(cur).slice(0,ET(cur).findIndex(([x])=>x===k)).map(([x])=>numKm(cur.etapas[x]?.km)).filter(isFinite);if(prev.length&&numKm(e.km)<Math.max(...prev)){er.textContent='O km está menor que o de uma etapa anterior. Confira o número.';return}
