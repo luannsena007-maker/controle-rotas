@@ -130,12 +130,29 @@ backup:'Baixa um arquivo com tudo (empresas, rotas, combustível e pagamentos). 
 csv:'Copia todas as rotas e empresas em formato de planilha (CSV) para colar onde quiser.',
 tentativa:'Se a empresa permite nova tentativa de entrega em outro dia, não conte esses pacotes como devolvidos nem nos carregados deste dia: corrija o “Pct. carreg.” e registre uma nova rota no dia seguinte.',
 fonte:'',
+catalogo:'Empresas que outros usuários do app já cadastraram. Ao usar, o app preenche forma de pagamento, ciclo, nota fiscal, estações e horários. Os valores que você recebe e as suas regiões você preenche, porque mudam de pessoa para pessoa.',
 pausa:'Use quando parar no meio da rota para algo pessoal (almoço, resolver algo em casa). Toque em Pausar com o km do painel e em Retomar quando voltar. O tempo parado não conta no tempo da rota. O km entre pausar e retomar fica como pessoal: se pausar ainda na rota, a ida até em casa não entra no combustível; se pausar já em casa, entra. Retome no mesmo tipo de lugar onde pausou.',
 hbloco:'Informe a quantidade de horas que será paga, conforme a escala disponibilizada. Sem bloco escolhido, o app paga pelas horas trabalhadas.',
 trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
 let db=null,uid=null,base=null,sample=null;
 let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false,libView='';
 let pags={},nfOpen=false,abExp=false,menuOpen=false,swap=false,abast=[],A=null,empresas=[],rotas=[],cfg={...DEF_CFG},loaded={e:false,r:false},offline=false;
+let catalogo=[],catSemeado=false;
+const normNome=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const CAT_FORA=['id','valorSemana','valorDomingo','auxValor','feriados','feriadosAtivo','regioes','regiaoFixa','_novo','_colar','_cat','criadoPor','atualizado'];
+const soDig=t=>String(t||'').replace(/\D/g,'');
+function cnpjOk(t){const c=soDig(t);if(c.length!==14||/^(\d)\1+$/.test(c))return false;const dv=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=+c[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return dv(12)===+c[12]&&dv(13)===+c[13]}
+const cnpjFmt=t=>{const c=soDig(t);return c.length===14?c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):t};
+function loadCatalogo(){if(!db)return;db.collection('catalogo').get().then(s=>{catalogo=s.docs.map(d=>d.data()).filter(x=>x&&x.nome);if(!catSemeado&&loaded.e){catSemeado=true;empresas.forEach(catPublicar)}if(view==='empresa')render()}).catch(()=>{})}
+function catMatches(q){const n=normNome(q);const meus=new Set(empresas.map(e=>normNome(e.nome)));return catalogo.filter(c=>!meus.has(normNome(c.nome))&&(!n||normNome(c.nome).startsWith(n)||(n.length>=3&&n.startsWith(normNome(c.nome))))).sort((a,b)=>a.nome.localeCompare(b.nome))}
+function catPublicar(e){if(!db||!uid||!e||!e.nome)return;const id=normNome(e.nome);if(!id)return;const ex=catalogo.find(c=>normNome(c.nome)===id);if(ex&&ex.criadoPor!==uid)return;
+ const c={};Object.keys(e).forEach(k=>{if(!CAT_FORA.includes(k)&&e[k]!==undefined&&e[k]!=='')c[k]=e[k]});c.criadoPor=uid;c.atualizado=Date.now();
+ db.collection('catalogo').doc(id).set(JSON.parse(JSON.stringify(c))).then(()=>{const i=catalogo.findIndex(x=>normNome(x.nome)===id);if(i>=0)catalogo[i]=c;else catalogo.push(c)}).catch(()=>{})}
+function catCarregar(c){Object.keys(c).forEach(k=>{if(!CAT_FORA.includes(k))E[k]=JSON.parse(JSON.stringify(c[k]))});E._cat=c.nome}
+function catBoxHtml(){if(!E||!E._novo)return'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
+ const ms=catMatches(E.nome);if(!catalogo.length||!ms.length)return'';
+ return`<div class="card col" style="gap:6px"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${(E.nome||'').trim()?'Encontramos no app':'Empresas já cadastradas no app'}</b>${info('catalogo','empresas cadastradas')}</div>
+ ${ms.slice(0,8).map(c=>`<button class="row" data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="width:100%;border:1px solid var(--line2);background:none;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;gap:8px;min-height:48px;cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(c.ciclo):''}${c.nf?' · com nota fiscal':''}</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Usar dados</span></button>`).join('')}</div>`}
 let pzForm=null,jnSel='',jnOpen=false;
 let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
 const chain={};
@@ -198,7 +215,7 @@ function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[
   <div style="text-align:right;font-size:13px;font-weight:600;color:var(--g2)">${c?fmt1(c.kml)+' km/l':'—'}</div><button class="link" data-act="aEdit" data-id="${esc(x.id)}">Editar</button></div>`}).join(''):'<p class="mute">Nenhum abastecimento registrado.</p>'}${lista.length>3?`<button class="btn2" data-act="abExp" style="width:100%;margin:10px 0">${abExp?'Mostrar menos':'Ver todos ('+lista.length+')'}</button>`:''}</div>`}
 function calcLitros(a){const l=dec(a.litros);if(isFinite(l))return l;const v=dec(a.valor),p=dec(a.preco);return v>0&&p>0?v/p:NaN}
 function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFinite(l)&&p>0&&!isFinite(v))return'Valor total calculado: '+brl(l*p);if(!isFinite(l)&&v>0&&p>0)return'Litros calculados: '+fmt2(v/p)+' L';return''}
-function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');return f}
+function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');if(e.nf&&!cnpjOk(e.cnpj))f.push('CNPJ');return f}
 function render(){{const p=document.getElementById('infoPop');if(p)p.remove()}
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
  const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes}[view]||vInicio;
@@ -490,7 +507,7 @@ function vEmpresa(){
  ${E._colar?`<div class="card col" id="colarBox" style="background:var(--soft)"><div class="row"><b style="flex:1;font-size:14px">Preencher com a mensagem da transportadora</b>${info('colar','colar mensagem')}</div>${tip('colar')}
  <textarea id="colarTxt" placeholder="Cole aqui a mensagem com valores, ciclo de pagamento e nota fiscal"></textarea>
  <button class="btn2" data-act="colar" id="colarBtn">Preencher automaticamente</button><div id="colarMsg" class="small"></div><button class="link" data-act="xtoggle" data-k="_colar" style="align-self:center">Fechar</button></div>`:``}
- <div class="card col">${fi('nome','Nome da empresa *','placeholder="JT Express"')}
+ <div id="catBox">${catBoxHtml()}</div><div class="card col">${fi('nome','Nome da empresa *','placeholder="JT Express" data-live="cat"')}
  <div class="col" style="gap:6px"><div class="row" style="gap:6px;font-size:12px;color:var(--mute)">Forma de pagamento * ${info('forma','forma de pagamento')}</div>${tip('forma')}<div class="seg">${forma('pacote','Pacote')}${forma('hora','Hora')}${forma('bloco','Bloco')}</div></div>
  ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="row small" style="gap:6px">Blocos de horas mais usados ${info('blocosH','blocos de horas')}</div>${chipList('horasBlocos','4','h',true)}</div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Pagamento de feriados válidos ${info('fer','feriados')}</span>${tg('feriadosAtivo',!!E.feriadosAtivo)}</div>${tip('fer')}
@@ -505,7 +522,7 @@ function vEmpresa(){
  ${E.ciclo==='mensal'?`<label class="f">Dia do mês seguinte em que cai<input inputmode="numeric" value="${esc(E.mesDia??'')}" placeholder="10" data-xf="mesDia" data-live="dias"></label>`:''}
  ${E.ciclo?`<div class="tip" id="diasEx" style="margin-top:0">${esc(exPag())}</div>`:''}
  <div class="row" style="gap:6px"><span class="small" style="flex:1">Exige nota fiscal para pagar?</span>${info('nfi','nota fiscal')}</div>${tip('nfi')}<div class="seg"><button class="chip ${E.nf===true?'on':''}" data-act="xset" data-k="nf" data-v="1">Sim</button><button class="chip ${E.nf===false?'on':''}" data-act="xset" data-k="nf" data-v="0">Não</button></div>
- ${E.nf?fi('nfDias','Lembrar de enviar a nota quantos dias depois que o período fecha','inputmode="numeric" placeholder="1"'):''}</div>
+ ${E.nf?fi('cnpj','CNPJ da empresa *','inputmode="numeric" placeholder="00.000.000/0000-00"')+fi('nfDias','Lembrar de enviar a nota quantos dias depois que o período fecha','inputmode="numeric" placeholder="1"'):''}</div>
  <div class="card col"><h2 style="margin:0;gap:6px" class="row">Região ${info('regTipo','tipo de região')}</h2><div class="seg"><button class="chip ${E.regiaoTipo==='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="fixa">Fixa</button><button class="chip ${E.regiaoTipo!=='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="aleatoria">Aleatória</button></div>
  ${E.regiaoTipo==='fixa'?fi('regiaoFixa','Sua região nesta empresa','placeholder="Samambaia"'):`<div class="small">Regiões salvas</div>${chipList('regioes','Nova região')}`}</div>
  <div id="xErr" class="err" style="margin-top:10px"></div>
@@ -571,7 +588,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.pf){const[k,f]=t.dataset.pf.split('.');PS[k][f]=t.value;if(k==='pg')pgRecExp=false;render();return}
  if(t.dataset.hf){if(t.dataset.hf==='hIni')hIni=t.value;else hFim=t.value;render();return}
  if(t.dataset.af&&A){A[t.dataset.af]=t.value;const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
- if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}return}});
+ if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}if(t.dataset.live==='cat'){const x=$('#catBox');if(x)x.innerHTML=catBoxHtml()}return}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
 document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]')){const p=document.getElementById('infoPop');if(p)p.remove()}const b=ev.target.closest('[data-act],[data-info]');if(!b)return;
  if(b.dataset.info){const k=b.dataset.info;const old=document.getElementById('infoPop');const same=old&&old.dataset.k===k;if(old)old.remove();if(same)return;
@@ -638,6 +655,7 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
   if(cur.status==='rascunho'){cur.status='aberta';if(cur._substitui){const sid=cur._substitui;del(rotaRef(sid));rotas=rotas.filter(x=>x.id!==sid);delete cur._substitui}}
   const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}
   saveRota(true);render();return}
+ if(a==='catUsar'){const c=catalogo.find(x=>normNome(x.nome)===v);if(c&&E){catCarregar(c);render();window.scrollTo(0,0)}return}
  if(a==='pzNova'){if(travada(cur))return;pzForm={km:'',hora:b.dataset.full?'':agora(),kmVolta:'',horaVolta:'',full:!!b.dataset.full};render();return}
  if(a==='pzCancel'){pzForm=null;render();return}
  if(a==='pzSalvar'){if(travada(cur))return;const er=$('#pzErr');const f=pzForm;if(!isFinite(numKm(f.km))){er.textContent='Informe o km do painel.';return}if(!f.hora){er.textContent='Informe a hora.';return}
@@ -668,8 +686,9 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='calAplicar'){const val=$('#calVal').value;if(!isFinite(dec(val))){return}const m=new Map((E.feriados||[]).map(f=>[f.data,f.valor]));calSel.forEach(d=>m.set(d,val));E.feriados=[...m].map(([data,valor])=>({data,valor}));calSel=new Set();render();return}
  if(a==='ferRm'){E.feriados=(E.feriados||[]).filter(f=>f.data!==b.dataset.d);render();return}
  if(a==='salvarEmp'){const er=$('#xErr');if(!(E.nome||'').trim()){er.textContent='Informe o nome da empresa.';return}if(!E.forma){er.textContent='Escolha a forma de pagamento.';return}
+  if(E.nf&&!cnpjOk(E.cnpj)){er.textContent=(E.cnpj?'Esse CNPJ não é válido. Confira os números.':'Informe o CNPJ: a empresa exige nota fiscal.');return}if(E.cnpj){if(!cnpjOk(E.cnpj)&&!E.nf){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}E.cnpj=cnpjFmt(E.cnpj)}
   E.nome=E.nome.trim();if(calSel.size){er.textContent='Você marcou datas no calendário: toque em Aplicar antes de salvar.';return}
-  const ok=await saveEmp(E);if(ok===false&&base){er.textContent='Não consegui salvar agora. Tente de novo.';return}
+  const ok=await saveEmp(E);if(ok===false&&base){er.textContent='Não consegui salvar agora. Tente de novo.';return}catPublicar(E);
   if(!base){er.textContent='Sem conexão com o banco de dados: não dá para salvar empresas agora.';return}
   const i=empresas.findIndex(x=>x.id===E.id);const c={...E};delete c._novo;if(i>=0)empresas[i]=c;else empresas.push(c);E=null;location.hash='#empresas';return}
  if(a==='excluirEmp'){confirmar('Excluir esta empresa? As rotas já registradas continuam no histórico.',()=>{del(empRef(E.id));empresas=empresas.filter(x=>x.id!==E.id);E=null;location.hash='#empresas'});return}
@@ -856,7 +875,7 @@ function startData(fs,id){db=fs;uid=id;
  const timer=setTimeout(()=>{if(!loaded.e||!loaded.r){offline=true;render()}},10000);
  base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}},()=>{});
  base.collection('pagamentos').onSnapshot(s=>{pags={};s.docs.forEach(d=>{const x=d.data();if(x&&x.id)pags[x.id]=x});if(['inicio','pagamentos'].includes(view))render()},()=>{});
- base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
+ base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));if(!catSemeado&&!window._catPed&&!s.metadata.fromCache){window._catPed=true;setTimeout(loadCatalogo,500)}loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
  base.collection('abast').onSnapshot(s=>{abast=s.docs.map(d=>d.data()).filter(x=>x&&x.id);if(view!=='abastecimento'||!document.activeElement||document.activeElement.tagName!=='INPUT')render()},()=>{});
  base.collection('rotas').orderBy('criado','desc').limit(500).onSnapshot(s=>{rotas=s.docs.map(d=>d.data()).filter(r=>r&&r.id);loaded.r=true;if(!s.metadata.fromCache){offline=false}if(loaded.e)clearTimeout(timer);
   // recover local drafts newer than server

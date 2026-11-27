@@ -24,6 +24,16 @@ service cloud.firestore {
                          && request.auth.token.email_verified == true
                          && temVaga();
     }
+    // Catálogo compartilhado de empresas (sem valores pagos). Lê quem tem vaga; altera só quem criou.
+    match /catalogo/{id} {
+      allow read: if request.auth != null && request.auth.token.email_verified == true && temVaga();
+      allow create: if request.auth != null && request.auth.token.email_verified == true && temVaga()
+                    && request.resource.data.criadoPor == request.auth.uid;
+      allow update: if request.auth != null && request.auth.token.email_verified == true && temVaga()
+                    && resource.data.criadoPor == request.auth.uid
+                    && request.resource.data.criadoPor == request.auth.uid;
+      allow delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
