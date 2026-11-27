@@ -196,6 +196,9 @@ function agendHtml(aberta){const ag=rotas.filter(r=>r.status==='agendada').sort(
 function periodo(p,d0){const d=d0||hoje();if(p==='dia')return[d,d];if(p==='semana'){const x=new Date(d+'T12:00:00');const dw=(x.getDay()+6)%7;const ini=new Date(x);ini.setDate(x.getDate()-dw);const fim=new Date(ini);fim.setDate(ini.getDate()+6);return[iso(ini),iso(fim)]}
  if(p==='3m'||p==='6m'){const x=new Date(d+'T12:00:00');x.setMonth(x.getMonth()-(p==='3m'?2:5),1);return[iso(x),d]}
  if(p==='quinzena'){const ym=d.slice(0,7);const x=new Date(d+'T12:00:00');const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return x.getDate()<=15?[ym+'-01',ym+'-15']:[ym+'-16',ym+'-'+last]}{const x=new Date(d+'T12:00:00');const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return[d.slice(0,7)+'-01',d.slice(0,7)+'-'+String(last).padStart(2,'0')]}}
+let maisOpen='';
+function maisHtml(key,mais,sel,act,kAttr){const cur0=mais.find(m=>m[0]===sel);const op=maisOpen===key;
+ return`<span style="position:relative;display:inline-block"><button class="chip ${cur0?'on':'add'}" data-act="maisTog" data-v="${key}" aria-expanded="${op}">${cur0?esc(cur0[1]):'Mais'} ▾</button>${op?`<div data-act="maisTog" data-v="" aria-hidden="true" style="position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.25)"></div><div class="card list" style="padding:2px 14px;position:absolute;right:0;top:40px;width:200px;z-index:15;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:none">${mais.map(([v,l])=>`<button class="it" data-act="${act}" ${kAttr} data-v="${v}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-weight:600;font-size:15px;color:var(--ink);min-height:44px;text-align:left;cursor:pointer">${esc(l)}<span style="flex:1"></span><span style="color:${sel===v?'var(--g)':'var(--mute)'}">${sel===v?'✓':'›'}</span></button>`).join('')}</div>`:''}</span>`}
 const PS={an:{p:'mes',n:0,ini:'',fim:'',mais:false},pg:{p:'mes',n:0,ini:'',fim:'',mais:false}};
 function refDate(p,n){if(!n)return hoje();if(p==='semana')return addDias(hoje(),7*n);
  if(p==='quinzena'){let d=hoje();for(let i=0;i<Math.abs(n);i++){const[a,b]=periodo('quinzena',d);d=n<0?addDias(a,-1):addDias(b,1)}return d}
@@ -204,7 +207,7 @@ function perRange(k){const o=PS[k];if(o.p==='tudo')return['0000-00-00','9999-12-
 function perLabel(k){const o=PS[k];const[a,b]=perRange(k);if(o.p==='tudo')return'Todas as datas';const h=hoje();
  if(o.p==='custom')return(o.ini?dataBR(o.ini):'início')+' a '+(o.fim?dataBR(o.fim):'hoje');if(o.p==='mes'){const t=new Date(a+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)}return dataBR(a)+' a '+dataBR(b>h?h:b)}
 function perHtml(k){const o=PS[k];const pers=[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']],mais=[['3m','3 meses'],['6m','6 meses'],['tudo','Tudo'],['custom','Escolher datas']];const nav=['semana','quinzena','mes'].includes(o.p);
- return`<div class="chips sm" style="margin-top:8px">${pers.map(([v,l])=>`<button class="chip ${o.p===v?'on':''}" data-act="perSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}${(o.mais||mais.some(m=>m[0]===o.p))?mais.map(([v,l])=>`<button class="chip ${o.p===v?'on':''}" data-act="perSet" data-k="${k}" data-v="${v}">${l}</button>`).join(''):`<button class="chip add" data-act="perMais" data-k="${k}">Mais ▾</button>`}</div>
+ return`<div class="chips sm" style="margin-top:8px">${pers.map(([v,l])=>`<button class="chip ${o.p===v?'on':''}" data-act="perSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}${maisHtml(k,mais,o.p,'perSet','data-k="'+k+'"')}</div>
  ${o.p==='custom'?`<div class="grid2" style="margin-top:8px"><label class="f">De<input type="date" value="${esc(o.ini)}" data-pf="${k}.ini"></label><label class="f">Até<input type="date" value="${esc(o.fim)}" data-pf="${k}.fim"></label></div>`:''}
  ${nav?`<div class="row" style="margin-top:6px;gap:6px"><button class="btn2" data-act="perNav" data-k="${k}" data-v="-1" aria-label="Período anterior" style="width:44px">‹</button><b style="flex:1;text-align:center;font-size:14px">${esc(perLabel(k))}</b><button class="btn2" data-act="perNav" data-k="${k}" data-v="1" aria-label="Próximo período" style="width:44px" ${o.n>=0?'disabled':''}>›</button></div>`:''}`}
 const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
@@ -216,7 +219,7 @@ function vInicio(){
  const aberta=rotas.find(r=>r.status==='aberta');const prox=aberta?ET(aberta).find(([k])=>!aberta.etapas?.[k]?.ok):null;
  const p0=cfg.metaPer||'mes';const pMain=swap?(p0==='semana'?'mes':'semana'):p0;const pSmall=pMain==='semana'?'mes':'semana';
  const T=totais(pMain),t2=totais(pSmall);const meta=metaPara(pMain),meta2=metaPara(pSmall);
- const pg=pagResumo();const fe=rotas.filter(r=>r.status==='fechada');const ult=fe.slice(0,10);
+ const pg=pagResumo();const fe=rotas.filter(r=>r.status==='fechada');const ult=fe.slice(0,5);
  const dia=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
  const pct=meta>0?Math.max(0,Math.min(1,T.luc/meta)):0;
  return`<div style="position:relative"><div class="row"><div style="flex:1"><div class="mute" style="text-transform:capitalize">${esc(dia)}</div><h1>Controle de rotas</h1></div>
@@ -230,9 +233,9 @@ function vInicio(){
  ${meta>0?`<div class="bar" style="height:14px;border-radius:7px;margin-top:12px"><div style="width:${(pct*100).toFixed(1)}%;background:var(--g)"></div></div><div class="small" style="margin-top:6px">${T.luc>=meta?'Meta batida!':'Faltam '+brl(meta-T.luc)+' para a meta'}</div>`:`<div class="small" style="margin-top:8px"><a href="#ajustes" style="color:var(--g)">Defina sua meta de lucro</a> para acompanhar aqui.</div>`}</div>
  <div class="grid2" style="margin-top:10px"><button class="card" data-act="swap" style="margin:0;text-align:left;font:inherit;color:var(--ink)"><div class="small">Lucro ${PER[pSmall][1]}</div><div class="num" style="font-size:20px">${brl(t2.luc)}</div>${meta2>0?`<div class="bar" style="height:6px;margin-top:8px"><div style="width:${(Math.max(0,Math.min(1,t2.luc/meta2))*100).toFixed(1)}%;background:var(--g)"></div></div>`:''}<div class="small" style="margin-top:6px">Toque para destacar</div></button>
  <a href="#pagamentos" class="card" style="margin:0;text-decoration:none;color:var(--ink)"><div class="small">A receber</div><div class="num" style="font-size:20px">${brl(pg.aReceber)}</div><div class="small" style="margin-top:6px">${pg.prox?'Próximo: '+esc(pg.prox):'Ver pagamentos'}</div></a></div>
- ${pg.nfVal>0?`<a href="#pagamentos" class="banner a" style="margin-top:10px"><span style="flex:1">Notas a enviar: ${pg.nfN} · <b>${brl(pg.nfVal)}</b></span><b>Ver</b></a>`:''}
+ ${pg.nfVal>0?`<div class="banner a" style="margin-top:10px"><span style="flex:1">Notas a enviar: ${pg.nfN} · <b>${brl(pg.nfVal)}</b></span></div>`:''}
  <button class="card row" data-act="histTog" aria-expanded="${histOpen}" style="width:100%;font:inherit;color:var(--ink);margin-top:14px"><b style="flex:1;text-align:left;font-family:'Space Grotesk',sans-serif">Histórico de rotas</b><span class="small">${fe.length} rota${fe.length===1?'':'s'}</span><span style="color:var(--mute)">${histOpen?'▴':'▾'}</span></button>
- ${histOpen?`<div class="card list" style="padding:2px 14px;margin-top:6px">${ult.length?ult.map(itemRota).join(''):`<p class="mute">${(!loaded.r&&!offline)?'Carregando…':'Nenhuma rota concluída ainda.'}</p>`}${fe.length>10?`<a href="#rotas" class="btn2" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);margin:10px 0">Ver mais (${fe.length-10})</a>`:''}</div>`:''}`}
+ ${histOpen?`<div class="card list" style="padding:2px 14px;margin-top:6px">${ult.length?ult.map(itemRota).join(''):`<p class="mute">${(!loaded.r&&!offline)?'Carregando…':'Nenhuma rota concluída ainda.'}</p>`}${fe.length>5?`<a href="#rotas" class="btn2" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);margin:10px 0">Ver mais (${fe.length-5})</a>`:''}</div>`:''}`}
 // ---------- PAGAMENTOS
 function cicloDe(emp,d){const c=emp?.ciclo||'semanal';const x=new Date(d+'T12:00:00');
  if(c==='diario')return{key:d,ini:d,fim:d,label:dataBR(d)};
@@ -397,7 +400,7 @@ function vRotas(){const all=rotas.filter(r=>r.status==='fechada');let a='0000-00
  const fe=all.filter(r=>r.data>=a&&r.data<=b&&(!hEmp||r.empresaId===hEmp));const cs=fe.map(calc);const luc=cs.reduce((s,c)=>s+(isFinite(c.lucro)?c.lucro:0),0),rec=cs.reduce((s,c)=>s+(isFinite(c.receita)?c.receita:0),0);
  const pers=[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']],mais=[['3m','3 meses'],['6m','6 meses'],['tudo','Tudo'],['custom','Escolher datas']];const emps=[...new Map(all.map(r=>[r.empresaId,r.empresaNome])).entries()];
  return header('Histórico','inicio')+notice()+(empresas.length?`<button class="btn2" style="width:100%;margin-top:10px" data-act="novaPass">+ Registrar rota de outro dia</button>`:'')+
- `<div class="chips sm" style="margin-top:10px">${pers.map(([k,l])=>`<button class="chip ${hPer===k?'on':''}" data-act="hPer" data-v="${k}">${l}</button>`).join('')}${(hMais||mais.some(m=>m[0]===hPer))?mais.map(([k,l])=>`<button class="chip ${hPer===k?'on':''}" data-act="hPer" data-v="${k}">${l}</button>`).join(''):`<button class="chip add" data-act="hMais">Mais ▾</button>`}</div>
+ `<div class="chips sm" style="margin-top:10px">${pers.map(([k,l])=>`<button class="chip ${hPer===k?'on':''}" data-act="hPer" data-v="${k}">${l}</button>`).join('')}${maisHtml('h',mais,hPer,'hPer','')}</div>
  ${hPer==='custom'?`<div class="grid2" style="margin-top:8px"><label class="f">De<input type="date" value="${esc(hIni)}" data-hf="hIni"></label><label class="f">Até<input type="date" value="${esc(hFim)}" data-hf="hFim"></label></div>`:''}
  ${emps.length>1?`<div class="chips sm" style="margin-top:8px"><button class="chip ${!hEmp?'on':''}" data-act="hEmp" data-v="">Todas</button>${emps.map(([id,n])=>`<button class="chip ${hEmp===id?'on':''}" data-act="hEmp" data-v="${esc(id)}">${esc(n)}</button>`).join('')}</div>`:''}
  <div class="small" style="margin-top:8px">${hPer==='tudo'?'Todas as datas':esc(dataBR(a==='0000-00-00'?'':a))+(b!=='9999-12-31'?' a '+esc(dataBR(b>hoje()&&hPer!=='custom'?hoje():b)):'')} · <b style="color:var(--ink)">${fe.length} rota${fe.length===1?'':'s'}</b> · lucro <b style="color:var(--g2)">${brl(luc)}</b> · ganho ${brl(rec)}</div>
@@ -483,7 +486,7 @@ function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>
 function route(){const h=(location.hash||'#inicio').slice(1);
  if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
  else{view=['inicio','rota','rotas','empresas','ajustes','abastecimento','analises','pagamentos'].includes(h)?h:'inicio';if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
- openInfo.clear();menuOpen=false;if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
+ openInfo.clear();menuOpen=false;maisOpen='';if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 // ---------- EVENTS
 let saveTimer=null;
@@ -612,7 +615,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='bioSenha'){ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload());return}
  if(a==='jaConfirmei'||a==='reenviar'||a==='sairVerif'){verifAct(a);return}
  if(a==='authModo'){authModo=b.dataset.v;authMsg='';render();return}
- if(a==='hPer'){hPer=v;hLim=50;render();return}
+ if(a==='hPer'){maisOpen='';hPer=v;hLim=50;render();return}
  if(a==='hMais'){hMais=true;render();return}
  if(a==='hEmp'){hEmp=v;hLim=50;render();return}
  if(a==='hMaisRotas'){hLim+=50;render();return}
@@ -622,7 +625,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
  if(a==='swap'){swap=!swap;render();return}
  if(a==='metaPer'){cfg={...cfg,metaPer:v};render();return}
  if(a==='salvarMeta'){const m=$('#cfgMeta').value;if(m&&!(dec(m)>0)){$('#metaMsg').textContent='Use um número maior que zero.';return}cfg={...cfg,meta:m};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#metaMsg').textContent='Meta salva.';return}
- if(a==='perSet'){const o=PS[b.dataset.k];o.p=v;o.n=0;if(b.dataset.k==='pg')pgRecExp=false;render();return}
+ if(a==='maisTog'){maisOpen=maisOpen===v?'':v;render();return}
+ if(a==='perSet'){maisOpen='';const o=PS[b.dataset.k];o.p=v;o.n=0;if(b.dataset.k==='pg')pgRecExp=false;render();return}
  if(a==='perMais'){PS[b.dataset.k].mais=true;render();return}
  if(a==='perNav'){const o=PS[b.dataset.k];o.n=Math.min(0,o.n+(+v));if(b.dataset.k==='pg')pgRecExp=false;render();return}
  if(a==='pgRecExp'){pgRecExp=!pgRecExp;render();return}
