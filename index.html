@@ -417,12 +417,13 @@ function pausaHtml(){const ps=cur.pausas||[];const ed=!travada(cur);const live=!
  else if(ed&&(cur.passada||cur.status==='fechada'))corpo=`<button class="link" data-act="pzNova" data-full="1" style="align-self:flex-start;padding:0">+ Adicionar pausa</button>`;
  if(!lista&&!corpo)return'';
  return`<div class="card col" style="gap:8px">${lista?`<b style="font-size:14px">Pausas</b>${lista}`:''}${corpo}</div>`}
-function juntarCands(){if(!cur||cur.status!=='fechada'||cur.passada||travada(cur)||cur.forma==='bloco')return[];return rotas.filter(x=>x.id!==cur.id&&x.status==='fechada'&&x.data===cur.data&&x.empresaId===cur.empresaId&&!travada(x)&&(x.modo==='simples')===(cur.modo==='simples'))}
+function juntarCands(){if(!cur||cur.status!=='fechada'||cur.passada||travada(cur)||cur.forma==='bloco')return[];return rotas.filter(x=>x.id!==cur.id&&x.status==='fechada'&&x.data===cur.data&&x.empresaId===cur.empresaId&&!travada(x)&&(x.modo==='simples')===(cur.modo==='simples')&&(x.modoPacotes==='entregues')===(cur.modoPacotes==='entregues'))}
 const hIni0=r=>r.etapas?.casa?.hora||r.etapas?.base?.hora||'';
 function juntarRotas(a0,b0){const[A,B]=[a0,b0].sort((x,y)=>(x.data+hIni0(x)).localeCompare(y.data+hIni0(y)));const a=JSON.parse(JSON.stringify(A)),b=JSON.parse(JSON.stringify(B));const m=a;const simp=a.modo==='simples';
  const ea=a.etapas||{},eb=b.etapas||{};const fimA=ea.retorno?.km?ea.retorno:ea.ultima||{};const iniB=eb.casa?.km?eb.casa:eb.base||{};
  m.etapas=simp?{casa:ea.casa,retorno:eb.retorno}:{casa:ea.casa,base:ea.base,carregado:{...(ea.carregado||{})},ultima:{...(eb.ultima||{})},retorno:eb.retorno};
  const rb=eb.carregado?.regiao,ra=ea.carregado?.regiao;if(!simp&&rb&&ra&&rb.trim().toLowerCase()!==ra.trim().toLowerCase())m.etapas.carregado.regiao=ra+' / '+rb;else if(!simp&&rb&&!ra)m.etapas.carregado.regiao=rb;
+ if(!simp&&a.modoPacotes!=='entregues'){const sm=(x,y)=>{const u=num(x),v=num(y);return isFinite(u)||isFinite(v)?String((isFinite(u)?u:0)+(isFinite(v)?v:0)):''};const cp=sm(ea.carregado?.pacotes,eb.carregado?.pacotes);if(cp!=='')m.etapas.carregado.pacotes=cp;const dv=sm(ea.ultima?.devolvidos,eb.ultima?.devolvidos);if(dv!=='')m.etapas.ultima.devolvidos=dv}
  if(simp||a.modoPacotes==='entregues'){const s=(num(a.entregues)||0)+(num(b.entregues)||0);if(isFinite(num(a.entregues))||isFinite(num(b.entregues)))m.entregues=String(s)}
  m.pausas=[...(a.pausas||[]),{km:fimA.km||'',hora:fimA.hora||'',kmVolta:iniB.km||'',horaVolta:iniB.hora||''},...(b.pausas||[])];
  const sumF=f=>{if((a[f]==null||a[f]==='')&&(b[f]==null||b[f]===''))return;const v=x=>x[f]!=null&&x[f]!==''?dec(x[f]):(f==='ganhoFixo'?calc(x).ganho:calc(x).aux);m[f]=String(Math.round(((v(A)||0)+(v(B)||0))*100)/100).replace('.',',')};sumF('ganhoFixo');sumF('auxFixo');
@@ -437,7 +438,7 @@ function juntarHtml(){const cs=juntarCands();if(!cs.length)return'';
   <div class="small">Começo: ${esc(hIni0(m))}${m.etapas.casa?.km?' · km '+esc(m.etapas.casa.km):''} · fim: ${esc(m.etapas.retorno?.hora||m.etapas.ultima?.hora||'—')}${m.etapas.retorno?.km?' · km '+esc(m.etapas.retorno.km):''}</div>
   ${pz.map(p=>`<div class="small">Pausa ${esc(p.hora)}–${esc(p.horaVolta)} · ${durTxt(durMin(p.hora,p.horaVolta))}</div>`).join('')}
   <div class="grid2 small">${isFinite(c.carreg)?`<span>Pacotes: <b style="color:var(--ink)">${c.carreg} carreg. · ${c.entregues} entregues</b></span>`:isFinite(c.entregues)?`<span>Entregues: <b style="color:var(--ink)">${c.entregues}</b></span>`:''}<span>Tempo: <b style="color:var(--ink)">${durTxt(c.tRota)} (sem a pausa)</b></span><span>Km do dia: <b style="color:var(--ink)">${isFinite(c.kmDia)?c.kmDia:'—'}</b></span><span>Lucro: <b style="color:var(--g2)">${brl(c.lucro)}</b></span></div>
-  <div class="small">Os pacotes da segunda parte são o restante do carregamento, por isso não são somados. A rota das ${esc(hIni0(outra)||'?')} é apagada depois de juntar.</div>
+  <div class="small">Os pacotes e os devolvidos das duas partes são somados, então o total entregue não muda ao juntar. A rota das ${esc(hIni0(outra)||'?')} é apagada depois de juntar.</div>
   <button class="btn" data-act="jnOk">Juntar rotas</button></div>`}
  return`<div class="card col" style="margin-top:12px;gap:8px"><b style="font-size:14px">Juntar com outra rota do mesmo dia</b>${op}${prev}<button class="link" data-act="jnFechar" style="align-self:center">Cancelar</button></div>`}
 function resumoHtml(c){return`<div class="card col"><h2 style="margin:0">Resultado do dia</h2>
