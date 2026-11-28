@@ -1,0 +1,918 @@
+{
+const $=s=>document.querySelector(s);
+const num0=v=>{const n=Math.floor(+v);return isFinite(n)&&n>=0?n:0};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=n=>(isFinite(n)?n:0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=v=>{if(v===''||v==null)return NaN;return parseFloat(String(v).replace(/\./g,'').replace(',','.'))};
+const numKm=v=>{if(v===''||v==null)return NaN;return parseFloat(String(v).replace(/\./g,'').replace(',','.'))};
+const dec=v=>{if(v===''||v==null)return NaN;const s=String(v).trim();return parseFloat(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
+const fmt2=n=>isFinite(n)?n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const agora=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const mins=t=>{if(!t||!/^\d{1,2}:\d{2}$/.test(t))return NaN;const[h,m]=t.split(':').map(Number);return h*60+m};
+const durMin=(a,b)=>{let x=mins(a),y=mins(b);if(!isFinite(x)||!isFinite(y))return NaN;if(y<x)y+=1440;return y-x};
+const durTxt=m=>isFinite(m)?(Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'')):'—';
+const dataBR=d=>d?d.split('-').reverse().join('/'):'';
+const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const DEF_CFG={consumo:'10,4',preco:'5,97'};
+const ETAPA_PCT=['pacotes','Pacotes'];
+const ETAPAS=[['casa','Saí de casa'],['base','Cheguei na base'],['carregado','Saí carregado'],['ultima','Última entrega'],['retorno','Cheguei em casa']];
+const ET=r=>r&&r.modo==='simples'?[ETAPAS[0],ETAPA_PCT,ETAPAS[4]]:ETAPAS;
+const INFO={
+pctc:'Pct. carreg. = pacotes carregados na saída da base.',
+pctd:'Pct. dev. = pacotes devolvidos: os que voltaram sem entregar.',
+colar:'Opcional. O Claude lê a mensagem que a transportadora mandou e preenche só o que encontrar; o que não estiver na mensagem fica em branco para você completar. Confira antes de salvar.',
+fer:'Marque os feriados que esta empresa paga com valor diferente, para o cálculo sair certo.',
+forma:'Como a empresa paga você: por pacote entregue, por hora trabalhada ou por bloco com valor fechado.',
+lucro:'Lucro = ganho + auxílio − combustível do dia inteiro (casa até casa).',
+margem:'Margem = quanto do ganho sobra depois do combustível.',
+km:'Número que aparece no painel (odômetro) do carro.',
+pag:'Escolha de quanto em quanto tempo esta empresa paga e o dia em que o dinheiro cai. O app monta sozinho o período de cada pagamento e mostra um exemplo logo abaixo. Se a data cair no sábado ou domingo, passa para a segunda.',
+nfi:'Se a empresa só paga depois que você envia a nota fiscal (NFS-e), marque Sim: o app avisa quando o período fechar para você não esquecer.',
+dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o dinheiro cai na conta. Ex.: JT, ciclo de 1 a 15 e pagamento no dia 30 = 15 dias. Amazon Flex diário, trabalhou hoje e recebe amanhã = 1 dia.',
+cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
+parcial:'Abastece um valor ou alguns litros por dia? Marque “Parcial” e informe o km do painel: o app estima o consumo pela média dos abastecimentos.',
+recInfo:'Toque num pagamento para ver os valores de cada dia. Datas que caem no sábado ou domingo passam para a segunda.',
+liquido:'Bruto = o que caiu na conta (ou o valor calculado, se você não informou). Líquido = bruto menos o combustível das rotas desses pagamentos. Conta pela data em que o dinheiro caiu.',
+depois:'Esqueceu de registrar algum momento? Toque em “Preencher depois” na etapa e complete quando puder.',
+juntar:'Os pacotes e os devolvidos das duas partes são somados, então o total entregue não muda ao juntar. A segunda rota é apagada depois de juntar.',
+empSalva:'O que você digita nas rotas (estação, horário de bloco, região nova, valor) é salvo no cadastro da empresa.',
+blocosH:'Na rota você escolhe o bloco e o app calcula: horas × valor da hora. Sem bloco, conta as horas trabalhadas.',
+regTipo:'Fixa: já vem preenchida no “Saí carregado”. Aleatória: você digita na rota e as novas ficam salvas aqui.',
+meta:'Lucro é o que sobra depois do combustível. O período escolhido aparece em destaque na tela inicial.',
+backup:'Baixa um arquivo com tudo (empresas, rotas, combustível e pagamentos). Para trazer dados de outro aparelho ou da versão antiga, use “Restaurar”.',
+csv:'Copia todas as rotas e empresas em formato de planilha (CSV) para colar onde quiser.',
+tentativa:'Se a empresa permite nova tentativa de entrega em outro dia, não conte esses pacotes como devolvidos nem nos carregados deste dia: corrija o “Pct. carreg.” e registre uma nova rota no dia seguinte.',
+fonte:'',
+admVagas:'Quem cria uma conta nova entra como “Aguardando aprovação” e não vê nada até você tocar em “Aprovar”. “Bloquear” tira o acesso na hora e guarda os dados da pessoa. “Liberar vaga” tira a pessoa e deixa a vaga livre para outra conta.',
+admCat:'Empresas entram no catálogo depois da primeira rota concluída (e, se exigem nota, com o CNPJ confirmado na Receita). Ganham “verificada” depois do primeiro pagamento recebido. “Remover” tira a empresa da lista para todos e impede que ela volte; “Restaurar” desfaz.',
+catalogo:'Empresas que outros usuários do app já cadastraram. Ao usar, o app preenche forma de pagamento, ciclo, nota fiscal, estações e horários. Os valores que você recebe e as suas regiões você preenche, porque mudam de pessoa para pessoa.',
+pausa:'Use quando parar no meio da rota para algo pessoal (almoço, resolver algo em casa). Toque em Pausar com o km do painel e em Retomar quando voltar. O tempo parado não conta no tempo da rota. O km entre pausar e retomar fica como pessoal: se pausar ainda na rota, a ida até em casa não entra no combustível; se pausar já em casa, entra. Retome no mesmo tipo de lugar onde pausou.',
+hbloco:'Informe a quantidade de horas que será paga, conforme a escala disponibilizada. Sem bloco escolhido, o app paga pelas horas trabalhadas.',
+trip:'Opcional. É o hodômetro parcial (trip) que você zera a cada abastecimento: quantos km o carro rodou com o tanque anterior. Com ele, um único tanque cheio já mostra o consumo.'};
+let db=null,uid=null,base=null,sample=null;
+let authView=false,authModo='entrar',authMsg='',authBusy=false,userEmail='',lockView=false,bioOk=false,dbErr='',authReady=false,libView='';
+let pags={},nfOpen=false,abExp=false,menuOpen=false,swap=false,abast=[],A=null,empresas=[],rotas=[],cfg={...DEF_CFG},loaded={e:false,r:false},offline=false;
+let catalogo=[],catSemeado=false;
+const normNome=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const CAT_FORA=['id','valorSemana','valorDomingo','auxValor','feriados','feriadosAtivo','regioes','regiaoFixa','_novo','_colar','_cat','criadoPor','atualizado'];
+const soDig=t=>String(t||'').replace(/\D/g,'');
+function cnpjOk(t){const c=soDig(t);if(c.length!==14||/^(\d)\1+$/.test(c))return false;const dv=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=+c[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return dv(12)===+c[12]&&dv(13)===+c[13]}
+const cnpjMask=t=>{const c=soDig(t).slice(0,14);let o=c.slice(0,2);if(c.length>2)o+='.'+c.slice(2,5);if(c.length>5)o+='.'+c.slice(5,8);if(c.length>8)o+='/'+c.slice(8,12);if(c.length>12)o+='-'+c.slice(12);return o};
+const cnpjFmt=t=>{const c=soDig(t);return c.length===14?c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):t};
+let catTodos=[];
+let USO={telas:{},acoes:{},catUsados:{}},usoT=null;
+function uso(g,k){if(!k)return;USO[g][k]=(USO[g][k]||0)+1;clearTimeout(usoT);usoT=setTimeout(usoFlush,20000)}
+let usoUlt=0;
+function usoFlush(){if(!db||!uid||window._vagaStatus!=='ativo')return;const falta=16000-(Date.now()-usoUlt);if(falta>0){clearTimeout(usoT);usoT=setTimeout(usoFlush,falta+200);return}usoUlt=Date.now();const inc=firebase.firestore.FieldValue&&firebase.firestore.FieldValue.increment;const d={ultimoAcesso:Date.now(),email:(firebase.auth().currentUser||{}).email||'',t:firebase.firestore.FieldValue.serverTimestamp()};let n=0;
+ ['telas','acoes'].forEach(g=>{const o={};Object.keys(USO[g]).forEach(k=>{o[k]=inc?inc(USO[g][k]):USO[g][k];n++});if(Object.keys(o).length)d[g]=o});
+ if(Object.keys(USO.catUsados).length){d.catUsados={};Object.keys(USO.catUsados).forEach(k=>d.catUsados[k]=true)}if(USO.abertura){d.aberturas=inc?inc(1):1;delete USO.abertura}
+ USO={telas:{},acoes:{},catUsados:{}};db.collection('stats').doc(uid).set(d,{merge:true}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')usoFlush()});
+function loadCatalogo(){if(!db)return;db.collection('catalogo').get().then(s=>{window._catOk=true;catTodos=s.docs.map(d=>({...d.data(),_id:d.id})).filter(x=>x&&typeof x.nome==='string'&&x.nome.trim());catalogo=catTodos.filter(x=>!x.removido);if(!catSemeado&&loaded.e&&loaded.r){catSemeado=true;catSync()}if(view==='empresa'||view==='admin')render()}).catch(()=>{})}
+function catMotivo(e){if(!rotas.some(r=>r.empresaId===e.id&&r.status==='fechada'))return'entra depois da primeira rota concluída';if(e.nf&&!cnpjOk(e.cnpj))return'falta o CNPJ';if(e.nf&&!e.razaoSocial)return'falta confirmar o CNPJ na Receita (abra e salve a empresa com internet)';return''}
+function catStatusHtml(e){if(!e||e._novo)return'';const c=catTodos.find(x=>x._id===normNome(e.nome));let t,cls='a';if(c&&c.removido)t='Removida do catálogo pelo administrador.';else if(c){t='Está no catálogo de empresas'+(c.verificada?' · ✓ verificada':'')+'.';cls='g'}else{const m=catMotivo(e);t=m?'Fora do catálogo: '+m+'.':'Vai entrar no catálogo na próxima abertura do app.'}return`<div class="banner ${cls}" style="margin-top:12px;font-size:13px">${esc(t)}</div>`}
+function catElegivel(e){if(!e||!e.nome)return false;if(!rotas.some(r=>r.empresaId===e.id&&r.status==='fechada'))return false;if(e.nf&&!(cnpjOk(e.cnpj)&&e.razaoSocial))return false;return true}
+function catVerif(e){try{return ciclosPag().some(g=>g.empId===e.id&&g.pago)}catch(x){return false}}
+const catConfPend=new Set();
+async function catConfirmaCnpj(e){if(catConfPend.has(e.id))return;catConfPend.add(e.id);const res=await receitaGet(soDig(e.cnpj));if(res.st!=='ok')return;const e2={...e,razaoSocial:res.razao,situacao:res.sit};const i=empresas.findIndex(x=>x.id===e.id);if(i>=0)empresas[i]=e2;await saveEmp(e2);catPublicar(e2);if(view==='empresas'||view==='admin')render()}
+function catSync(){if(!db||!uid||!window._catOk)return;empresas.forEach(e=>{if(e.nf&&cnpjOk(e.cnpj)&&!e.razaoSocial&&rotas.some(r=>r.empresaId===e.id&&r.status==='fechada'))catConfirmaCnpj(e);else if(catElegivel(e))catPublicar(e)});
+ catTodos.filter(c=>c.criadoPor===uid&&!c.removido).forEach(c=>{const e=empresas.find(x=>x.id===c.origem)||empresas.find(x=>normNome(x.nome)===c._id);if(!e||!catElegivel(e)||normNome(e.nome)!==c._id){db.collection('catalogo').doc(c._id).delete().then(()=>{catTodos=catTodos.filter(x=>x._id!==c._id);catalogo=catalogo.filter(x=>x._id!==c._id)}).catch(()=>{})}})}
+function catMatches(q){const n=normNome(q);return catalogo.filter(c=>(!n||normNome(c.nome).startsWith(n)||(n.length>=3&&n.startsWith(normNome(c.nome))))).sort((a,b)=>(b.verificada?1:0)-(a.verificada?1:0)||a.nome.localeCompare(b.nome))}
+function catPublicar(e){if(!db||!uid||!e||!e.nome||!catElegivel(e))return;const id=normNome(e.nome);if(!id)return;if(catTodos.some(c=>c._id===id&&c.removido))return;if(soDig(e.cnpj).length===14&&catalogo.some(c=>soDig(c.cnpj)===soDig(e.cnpj)&&c.criadoPor!==uid))return;const ex=catalogo.find(c=>normNome(c.nome)===id);if(ex&&ex.criadoPor!==uid)return;
+ const c={};Object.keys(e).forEach(k=>{if(!CAT_FORA.includes(k)&&e[k]!==undefined&&e[k]!=='')c[k]=e[k]});c.criadoPor=uid;c.origem=e.id;c.verificada=catVerif(e);c.atualizado=Date.now();
+ const prev=catTodos.find(x=>x._id===id);if(prev&&prev.verificada===c.verificada&&JSON.stringify(Object.keys(c).filter(k=>k!=='atualizado').map(k=>[k,c[k]]))===JSON.stringify(Object.keys(c).filter(k=>k!=='atualizado').map(k=>[k,prev[k]])))return;
+ db.collection('catalogo').doc(id).set(JSON.parse(JSON.stringify(c))).then(()=>{c._id=id;const i=catTodos.findIndex(x=>x._id===id);if(i>=0)catTodos[i]=c;else catTodos.push(c);catalogo=catTodos.filter(x=>!x.removido)}).catch(()=>{})}
+let cnpjInfo={d:'',st:''};
+async function receitaGet(d){const tm=ms=>new Promise((_,r)=>setTimeout(()=>r(new Error('t')),ms));
+ try{const r=await Promise.race([fetch('https://brasilapi.com.br/api/cnpj/v1/'+d),tm(8000)]);if(r.status===404||r.status===400)return{st:'nf'};if(r.ok){const j=await r.json();return{st:'ok',razao:j.razao_social||'',fant:j.nome_fantasia||'',sit:j.descricao_situacao_cadastral||'',cid:j.municipio||'',uf:j.uf||''}}}catch(e){}
+ try{const r=await Promise.race([fetch('https://open.cnpja.com/office/'+d),tm(8000)]);if(r.status===404||r.status===400)return{st:'nf'};if(r.ok){const j=await r.json();return{st:'ok',razao:j.company?.name||'',fant:j.alias||'',sit:j.status?.text||'',cid:j.address?.city||'',uf:j.address?.state||''}}}catch(e){}
+ return{st:'err'}}
+async function cnpjBuscar(d){cnpjInfo={d,st:'load'};cnpjBoxUp();const res=await receitaGet(d);if(cnpjInfo.d!==d)return;
+ if(res.st==='ok'){const{st,...info}=res;cnpjInfo={d,st:'ok',...info};if(E&&soDig(E.cnpj)===d){E.razaoSocial=info.razao;E.situacao=info.sit;if(!(E.nome||'').trim()&&E._passo!=='cnpj'){E.nome=tCase(info.fant||info.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome}}}else cnpjInfo={d,st:res.st};cnpjBoxUp()}
+function cnpjBoxUp(){const x=document.getElementById('cnpjBox');if(x)x.innerHTML=cnpjBoxHtml()}
+const tCase=t=>String(t||'').toLowerCase().replace(/(^|[\s/&(-])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Ltda|Me|Eireli|S\/a|Sa|Epp)\b/gi,m=>m.toUpperCase()).replace(/ (E|De|Da|Do|Das|Dos) /g,m=>m.toLowerCase());
+function cnpjBoxHtml(){if(!E)return'';if(E._passo==='cnpj')return guiaCnpjHtml();const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
+ const cat=E._novo&&!E._cat?catalogo.find(c=>soDig(c.cnpj)===d):null;const catH=cat?`<div class="banner g row" style="margin:0;gap:8px"><span style="flex:1">${esc(cat.nome)} já está no app.</span><button class="link" data-act="catUsar" data-v="${esc(normNome(cat.nome))}">Usar dados</button></div>`:'';
+ const i=cnpjInfo;if(i.d!==d)return catH;
+ if(i.st==='load')return catH+`<div class="small">Consultando na Receita…</div>`;
+ if(i.st==='nf')return catH+`<div class="banner r" style="margin:0">CNPJ não encontrado na Receita. Confira os números.</div>`;
+ if(i.st==='err')return catH+`<div class="small">Não consegui consultar a Receita agora (sem internet?). Você pode salvar mesmo assim.</div>`;
+ if(i.st!=='ok')return catH;const ativa=/ativa/i.test(i.sit)&&!/inativa/i.test(i.sit);const nm=n=>tCase(n);
+ return catH+`<div style="background:var(--soft);border-radius:10px;padding:10px" class="col"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${esc(nm(i.razao))}</b><span class="tag ${ativa?'g':'a'}">${esc(tCase(i.sit)||'—')}</span></div>
+ ${i.fant?`<div class="small">Nome fantasia: <b style="color:var(--ink)">${esc(nm(i.fant))}</b></div>`:''}${i.cid?`<div class="small">${esc(tCase(i.cid))}${i.uf?' / '+esc(i.uf):''}</div>`:''}
+ ${ativa?'':`<div class="small" style="color:#633806">Atenção: a empresa não está ativa na Receita.</div>`}
+ </div>`}
+const CICLO_TXT={diario:'todo dia',semanal:'toda semana',quinzenal:'a cada 15 dias',mensal:'todo mês'};
+const nomeBate=(nome,i)=>{const a=normNome(nome),r=normNome(i.razao),f=normNome(i.fant);return a.length>=2&&(r.startsWith(a)||(f&&(f.startsWith(a)||a.startsWith(f))))};
+function guiaCat(d){const c=catalogo.find(x=>soDig(x.cnpj)===d);if(c)return c;const i=cnpjInfo.d===d&&cnpjInfo.st==='ok'?cnpjInfo:null;return i?catalogo.find(x=>nomeBate(x.nome,i))||null:null}
+function guiaMeu(d){const i=cnpjInfo.d===d&&cnpjInfo.st==='ok'?cnpjInfo:null;return empresas.find(e=>soDig(e.cnpj)===d)||(i?empresas.find(e=>nomeBate(e.nome,i)):null)||null}
+function guiaCnpjHtml(){const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
+ const cat=guiaCat(d);const meu=guiaMeu(d);const i=cnpjInfo.d===d?cnpjInfo:{st:''};let h='';
+ if(meu)h+=`<div class="banner a row" style="margin:0;gap:8px"><span style="flex:1">Você já tem <b>${esc(meu.nome)}</b> cadastrada.</span><a href="#empresa-${esc(meu.id)}" class="link">Abrir</a></div>`;
+ if(cat)h+=`<div class="banner g" style="margin:0;display:block"><b>${esc(cat.nome)}</b> já está no app<br><span style="font-size:12px">${esc({pacote:'Pacote',hora:'Por hora',bloco:'Bloco'}[cat.forma]||'')}${cat.ciclo?' · '+esc(CICLO_TXT[cat.ciclo]||cat.ciclo):''}${cat.nf?' · com nota fiscal':''}</span></div>`;
+ if(i.st==='load')h+=`<div class="small">Consultando no app e na Receita…</div>`;
+ else if(i.st==='nf')h+=`<div class="banner r" style="margin:0">CNPJ não encontrado na Receita. Confira os números.</div>`;
+ else if(i.st==='err')h+=`<div class="small">Não consegui consultar a Receita agora. Você pode continuar mesmo assim.</div>`;
+ else if(i.st==='ok'){const ativa=/ativa/i.test(i.sit)&&!/inativa/i.test(i.sit);const a=normNome(cat?.nome),r=normNome(i.razao),f=normNome(i.fant);const conf=cat&&a&&(r.includes(a)||(f&&(f.includes(a)||a.includes(f))));
+  h+=`<div style="background:var(--soft);border-radius:10px;padding:10px" class="col"><b style="font-size:14px">${esc(tCase(i.razao))}</b>${i.fant?`<div class="small">Nome fantasia: ${esc(tCase(i.fant))}</div>`:''}<div class="small">${esc(tCase(i.sit)||'—')}${i.cid?' · '+esc(tCase(i.cid))+(i.uf?' / '+esc(i.uf):''):''}</div>${ativa?'':`<div class="small" style="color:#633806">Atenção: a empresa não está ativa na Receita.</div>`}${cat?(conf?`<div style="color:var(--g2);font-size:13px;font-weight:600">✓ Nome confere</div>`:`<div class="small" style="color:#633806">O nome no app (${esc(cat.nome)}) é diferente do da Receita. Confira no próximo passo.</div>`):''}</div>`}
+ if(i.st&&i.st!=='load')h+=`<button class="btn" data-act="guiaCont">${cat?'Continuar com esses dados':'Continuar'}</button>`;
+ return h}
+const CAT_NAO_COPIAR=['origem','verificada','removido','removidoEm','situacao','razaoSocial'];
+function catLimpo(v,d){if(typeof v==='string')return v.slice(0,200);if(typeof v==='number')return isFinite(v)?v:undefined;if(typeof v==='boolean')return v;if(d>=2||v===null||typeof v!=='object')return undefined;
+ if(Array.isArray(v))return v.slice(0,60).map(x=>catLimpo(x,d+1)).filter(x=>x!==undefined);const o={};Object.keys(v).slice(0,30).forEach(k=>{if(/^[a-zA-Z][a-zA-Z0-9]{0,30}$/.test(k)){const x=catLimpo(v[k],d+1);if(x!==undefined)o[k]=x}});return o}
+function catCarregar(c){Object.keys(c).forEach(k=>{if(CAT_FORA.includes(k)||CAT_NAO_COPIAR.includes(k)||!/^[a-zA-Z][a-zA-Z0-9]{0,30}$/.test(k))return;const x=catLimpo(c[k],0);if(x!==undefined)E[k]=x});E._cat=c.nome}
+function cnpjAuto(){if(E&&E.nf&&cnpjOk(E.cnpj)&&cnpjInfo.d!==soDig(E.cnpj))setTimeout(()=>{if(E&&cnpjInfo.d!==soDig(E.cnpj))cnpjBuscar(soDig(E.cnpj))},50)}
+function guiaHtml(){const P=E._passo;
+ if(P==='nf')return`<div class="card col"><div class="small">Passo 1 de 2</div><b style="font-size:17px">A empresa exige nota fiscal para pagar?</b><div class="grid2"><button class="btn2" data-act="guiaNf" data-v="1" style="min-height:48px">Sim</button><button class="btn2" data-act="guiaNf" data-v="0" style="min-height:48px">Não</button></div><div class="small">Ex.: D&amp;N exige nota. Amazon Flex não exige.</div></div>`;
+ if(P==='cnpj')return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual o CNPJ da empresa?</b><input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj" autofocus><div id="cnpjBox" class="col" style="gap:8px">${cnpjBoxHtml()}</div><button class="link" data-act="guiaSemCnpj" style="align-self:flex-start;padding:0">Não tenho o CNPJ agora</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`;
+ return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual empresa?</b><input value="${esc(E.nome||'')}" placeholder="Comece a digitar o nome" data-xf="nome" data-live="cat" autocomplete="off" autofocus><div id="catBox">${catBoxHtml()}</div><button class="btn2" data-act="guiaZero">+ Cadastrar do zero</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`}
+function catBoxHtml(){if(!E||!E._novo)return'';if(E._passo==='form'&&!E._cat)return E._semCnpj?`<div class="banner a" style="margin-top:12px">Sem CNPJ por enquanto. Você pode completar depois em Empresas.</div>`:'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
+ if(E._passo==='lista'){const q=(E.nome||'').trim();if(!q)return'';const ms=catMatches(q);if(!ms.length)return`<div class="small" style="padding:6px 2px">Nenhuma empresa com esse nome no app. Toque em “Cadastrar do zero”.</div>`;
+  return`<div style="border:1px solid var(--line2);border-radius:10px;overflow:hidden;margin-top:-4px">${ms.slice(0,6).map((c,ix)=>{const meu=empresas.find(e=>normNome(e.nome)===normNome(c.nome)||(soDig(c.cnpj).length===14&&soDig(e.cnpj)===soDig(c.cnpj)));const st=`display:flex;width:100%;box-sizing:border-box;align-items:center;gap:8px;padding:10px 12px;min-height:48px;background:var(--card,#fff);border:0;${ix?'border-top:1px solid var(--line);':''}font:inherit;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer`;const sub=meu?'Você já tem esta empresa · toque para abrir':`${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(CICLO_TXT[c.ciclo]||c.ciclo):''}`;
+   const inner=`<span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b>${c.verificada?' <span class="tag g">✓ verificada</span>':''}<span class="small" style="display:block">${sub}</span></span><span style="color:var(--mute)">›</span>`;return meu?`<a href="#empresa-${esc(meu.id)}" style="${st}">${inner}</a>`:`<button data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="${st}">${inner}</button>`}).join('')}</div>`}
+ const ms=catMatches(E.nome);if(!catalogo.length||!ms.length)return'';
+ return`<div class="card col" style="gap:6px"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${(E.nome||'').trim()?'Encontramos no app':'Empresas já cadastradas no app'}</b>${info('catalogo','empresas cadastradas')}</div>
+ ${ms.slice(0,8).map(c=>{const meu=empresas.find(e=>normNome(e.nome)===normNome(c.nome)||(soDig(c.cnpj).length===14&&soDig(e.cnpj)===soDig(c.cnpj)));return meu?`<a href="#empresa-${esc(meu.id)}" class="row" style="width:100%;box-sizing:border-box;border:1px dashed var(--line2);border-radius:10px;padding:8px 10px;color:var(--ink);text-decoration:none;gap:8px;min-height:48px"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">Você já tem esta empresa cadastrada</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Abrir</span></a>`:`<button class="row" data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="width:100%;border:1px solid var(--line2);background:none;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;gap:8px;min-height:48px;cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(CICLO_TXT[c.ciclo]||c.ciclo):''}${c.nf?' · com nota fiscal':''}</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Usar dados</span></button>`}).join('')}</div>`}
+let pzForm=null,jnSel='',jnOpen=false;
+let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
+const chain={};
+const write=(ref,data)=>{const k=ref.path;chain[k]=(chain[k]||Promise.resolve()).then(()=>ref.set(JSON.parse(JSON.stringify(data)))).then(()=>{saveErr='';return true}).catch(e=>{saveErr=e&&e.code==='quota_exceeded'?'Espaço do banco cheio.':'Não salvou no servidor; ficou guardado neste aparelho.';paintSave();return false});return chain[k]};
+const del=ref=>{chain[ref.path]=(chain[ref.path]||Promise.resolve()).then(()=>ref.delete()).catch(()=>{});return chain[ref.path]};
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},rm:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const empRef=id=>base.collection('empresas').doc(id);
+const rotaRef=id=>base.collection('rotas').doc(id);
+const info=(k,label)=>`<button type="button" class="i" data-info="${k}" aria-label="O que é ${esc(label)}?">i</button>`;
+const tip=k=>'';
+const getEmp=id=>empresas.find(e=>e.id===id);
+const isDomingo=d=>new Date(d+'T12:00:00').getDay()===0;
+function valorDia(emp,d){if(!emp)return NaN;if(emp.feriadosAtivo){const f=(emp.feriados||[]).find(x=>x.data===d);if(f&&isFinite(dec(f.valor)))return dec(f.valor)}
+ if(isDomingo(d)&&isFinite(dec(emp.valorDomingo)))return dec(emp.valorDomingo);return dec(emp.valorSemana)}
+function calc(r){const e=r.etapas||{};const k=x=>numKm(e[x]?.km);const simp=r.modo==='simples';
+ const pz=pausaTot(r);let kmRota=simp?NaN:k('ultima')-k('base');let kmDia=k('retorno')-k('casa');
+ let tRota=simp?durMin(e.casa?.hora,e.retorno?.hora):durMin(e.base?.hora,e.ultima?.hora);kmRota-=pz.km;kmDia-=pz.km;tRota-=pz.min;
+ const sp=simp&&isFinite(num(e.pacotes?.carregados));let entregues=NaN;if(sp){const dv=num(e.pacotes.devolvidos);entregues=num(e.pacotes.carregados)-(isFinite(dv)?dv:0)}else if(simp||r.modoPacotes==='entregues')entregues=num(r.entregues);else{const c=num(e.carregado?.pacotes),dv=num(e.ultima?.devolvidos);if(isFinite(c))entregues=c-(isFinite(dv)?dv:0)}
+ const carreg=sp?num(e.pacotes.carregados):(simp||r.modoPacotes==='entregues')?NaN:num(e.carregado?.pacotes);
+ let ganho=NaN;if(r.forma==='bloco')ganho=dec(r.bloco?.valor);else if(r.forma==='pacote')ganho=entregues*dec(r.valorUnit);else if(r.forma==='hora')ganho=(dec(r.horasBloco)>0?dec(r.horasBloco):tRota/60)*dec(r.valorUnit);
+ if(r.ganhoFixo!=null&&r.ganhoFixo!=='')ganho=dec(r.ganhoFixo);
+ let aux=0;if(r.auxFixo!=null&&r.auxFixo!==''){aux=dec(r.auxFixo)||0}else if(r.auxilio?.ativo){aux=r.auxilio.tipo==='km'?((simp?kmDia:kmRota)>0?(simp?kmDia:kmRota):0)*dec(r.auxilio.valor):dec(r.auxilio.valor);if(!isFinite(aux))aux=0}
+ const fu=fuelAt(r.data);const custoKm=fu.preco/fu.consumo;
+ const kmComb=isFinite(kmDia)&&kmDia>0?kmDia:(isFinite(kmRota)?kmRota:NaN);
+ const comb=kmComb*custoKm;const receita=(isFinite(ganho)?ganho:0)+aux;const lucro=receita-(isFinite(comb)?comb:0);
+ return{pzMin:pz.min,pzKm:pz.km,pzN:pz.n,kmRota,kmDia,tRota,entregues,carreg,ganho,aux,comb,custoKm,receita,lucro,margem:receita>0?lucro/receita:NaN,pctEnt:carreg>0?entregues/carreg:NaN}}
+function pausaTot(r){let min=0,km=0,n=0;(r.pausas||[]).forEach(p=>{if(!p.horaVolta)return;n++;const d=durMin(p.hora,p.horaVolta);if(isFinite(d)&&d>0)min+=d;const k=numKm(p.kmVolta)-numKm(p.km);if(isFinite(k)&&k>0)km+=k});return{min,km,n}}
+const pausaAberta=r=>(r.pausas||[]).find(p=>!p.horaVolta);
+const fmt1=n=>isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:1}):'—';
+const TIPOS=[['gasolina','Gasolina'],['etanol','Etanol'],['diesel','Diesel'],['gnv','GNV']];
+function ciclos(lista){const f=[...lista].sort((a,b)=>(a.data+String(numKm(a.odo)||0).padStart(9,'0')).localeCompare(b.data+String(numKm(b.odo)||0).padStart(9,'0')));const out=[];let prev=-1;
+ f.forEach((x,i)=>{if(!x.cheio)return;const desde=f.slice(prev+1,i+1);const lit=desde.reduce((s,y)=>s+(dec(y.litros)||0),0);let km=NaN;
+  const t=desde.map(y=>dec(y.trip));if(t.length&&t.every(isFinite))km=t.reduce((s,y)=>s+y,0);
+  if(!(km>0)&&prev>=0&&isFinite(numKm(x.odo))&&isFinite(numKm(f[prev].odo)))km=numKm(x.odo)-numKm(f[prev].odo);
+  if(km>0&&lit>0)out.push({data:x.data,tipo:x.tipo||'gasolina',km,litros:lit,kml:km/lit,id:x.id});prev=i});return out}
+function estimativa(lista){const f=lista.filter(x=>isFinite(numKm(x.odo))&&dec(x.litros)>0).sort((a,b)=>numKm(a.odo)-numKm(b.odo)).slice(-10);if(f.length<3)return null;
+ const km=numKm(f[f.length-1].odo)-numKm(f[0].odo);const lit=f.slice(0,-1).reduce((s,x)=>s+dec(x.litros),0);return km>0&&lit>0?{kml:km/lit,km,litros:lit,n:f.length}:null}
+function fuelAt(d){const ate=abast.filter(x=>!d||x.data<=d);const base2=ate.length?ate:abast;
+ const cs=ciclos(base2).slice(-3);const last=[...base2].sort((a,b)=>a.data<b.data?-1:1).pop();
+ if(cs.length&&last&&isFinite(dec(last.preco))){const km=cs.reduce((s,c)=>s+c.km,0),l=cs.reduce((s,c)=>s+c.litros,0);return{consumo:km/l,preco:dec(last.preco),fonte:'abast'}}
+ const est=estimativa(base2);const pr=last&&isFinite(dec(last.preco))?dec(last.preco):dec(cfg.preco);
+ if(est)return{consumo:est.kml,preco:pr,fonte:'est'};return{consumo:dec(cfg.consumo),preco:pr,fonte:'cfg'}}
+function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[0].tipo)||'gasolina',valor:'',preco:'',litros:'',cheio:true,trip:''});
+ const cs=ciclos(abast);const fu=fuelAt('');INFO.fonte=fu.fonte==='abast'?'As rotas usam a média dos seus últimos 3 tanques cheios e o preço do último abastecimento.':fu.fonte==='est'?'Sem tanques cheios, o consumo é estimado pela média: km rodados entre o primeiro e o último abastecimento ÷ litros colocados. Fica mais preciso a cada abastecimento.':'Para o app calcular o seu consumo: encha o tanque e anote o km rodados, ou, se você abastece um pouco por dia, marque “Parcial” e informe sempre o km do painel. Com 3 abastecimentos já sai uma estimativa. Até lá vale o valor de Ajustes.';const m=hoje().slice(0,7);const gastoMes=abast.filter(x=>x.data.slice(0,7)===m).reduce((s,x)=>s+(dec(x.valor)||0),0);
+ const porTipo=TIPOS.map(([t,l])=>{const c=cs.filter(x=>x.tipo===t).slice(-3);if(!c.length)return'';const km=c.reduce((s,x)=>s+x.km,0),lt=c.reduce((s,x)=>s+x.litros,0);return`<div class="card" style="margin:0;padding:10px"><div class="small">${l}</div><div class="num" style="font-size:18px">${fmt1(km/lt)} km/l</div></div>`}).filter(Boolean).join('');
+ const lit=calcLitros(a);const lista=[...abast].sort((x,y)=>(y.data+(numKm(y.odo)||0)).localeCompare(x.data+(numKm(x.odo)||0)));const cmap=new Map(cs.map(c=>[c.id,c]));
+ return header('Combustível')+notice()+`<div class="card col"><b>${a.id?'Editar abastecimento':'Novo abastecimento'}</b>
+ <div class="grid2"><label class="f">Data<input type="date" value="${esc(a.data)}" data-af="data"></label><label class="f"><span class="row" style="gap:6px">Km no painel ${info('km','km')}</span><input inputmode="numeric" value="${esc(a.odo)}" placeholder="87.579" data-af="odo"></label></div>${tip('km')}
+ <div class="col" style="gap:6px"><div class="small">Tipo de combustível</div><div class="seg">${TIPOS.map(([t,l])=>`<button class="chip ${a.tipo===t?'on':''}" data-act="aTipo" data-v="${t}" style="padding:0 4px;font-size:13px">${l}</button>`).join('')}</div></div>
+ <div class="grid2"><label class="f">Valor total (R$)<input inputmode="decimal" value="${esc(a.valor)}" placeholder="303,79" data-af="valor"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" value="${esc(a.preco)}" placeholder="6,07" data-af="preco"></label></div>
+ <div class="grid2"><label class="f">Litros<input inputmode="decimal" value="${esc(a.litros)}" placeholder="${isFinite(lit)?fmt2(lit)+' (calculado)':'50,80'}" data-af="litros"></label><label class="f"><span class="row" style="gap:6px">Km rodados com o tanque ${info('trip','km rodados')}</span><input inputmode="decimal" value="${esc(a.trip)}" placeholder="opcional" data-af="trip"></label></div>${tip('trip')}
+ <div class="small" id="aLit">${litTxt(a)}</div>
+ <div class="col" style="gap:6px"><div class="row small" style="gap:6px">Encheu o tanque? ${info('parcial','abastecimento parcial')}</div><div class="seg"><button class="chip ${a.cheio?'on':''}" data-act="aCheio" data-v="1">Sim, tanque cheio</button><button class="chip ${!a.cheio?'on':''}" data-act="aCheio" data-v="0">Não, parcial</button></div></div>
+ <div id="aErr" class="err"></div><button class="btn" data-act="aSalvar">${a.id?'Salvar alteração':'Salvar abastecimento'}</button>${a.id?`<div class="row" style="justify-content:center;gap:16px"><button class="link" data-act="aNovo">Cancelar edição</button><button class="link" style="color:var(--r)" data-act="aDel">Excluir</button></div>`:''}</div>
+ <div class="grid3" style="margin-top:12px"><div class="card" style="margin:0;padding:10px"><div class="row small" style="gap:4px">Consumo médio${fu.fonte==='est'?' (estimado)':''} ${info('fonte','consumo médio')}</div><div class="num" style="font-size:18px">${fu.fonte!=='cfg'?fmt1(fu.consumo)+' km/l':'—'}</div></div><div class="card" style="margin:0;padding:10px"><div class="small">Custo por km</div><div class="num" style="font-size:18px">${brl(fu.preco/fu.consumo)}</div></div><div class="card" style="margin:0;padding:10px"><div class="small">Gasto no mês</div><div class="num" style="font-size:18px">${brl(gastoMes)}</div></div></div>
+ ${porTipo&&cs.some(c=>c.tipo!=='gasolina')?`<div class="grid2" style="margin-top:8px">${porTipo}</div>`:''}
+ 
+ <h2>Histórico</h2><div class="card list" style="padding:2px 14px">${lista.length?lista.slice(0,abExp?lista.length:3).map(x=>{const c=cmap.get(x.id);const tl=(TIPOS.find(t=>t[0]===x.tipo)||[0,'Gasolina'])[1];
+  return`<div class="it"><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(dataBR(x.data))} · ${esc(tl)} · ${brl(dec(x.valor))}</div><div class="small">${fmt2(dec(x.litros))} L · ${brl(dec(x.preco))}/L${x.trip?' · '+esc(x.trip)+' km rodados':''}${x.cheio?'':' · parcial'}${x.odo?' · painel '+esc(x.odo):''}</div></div>
+  <div style="text-align:right;font-size:13px;font-weight:600;color:var(--g2)">${c?fmt1(c.kml)+' km/l':'—'}</div><button class="link" data-act="aEdit" data-id="${esc(x.id)}">Editar</button></div>`}).join(''):'<p class="mute">Nenhum abastecimento registrado.</p>'}${lista.length>3?`<button class="btn2" data-act="abExp" style="width:100%;margin:10px 0">${abExp?'Mostrar menos':'Ver todos ('+lista.length+')'}</button>`:''}</div>`}
+function calcLitros(a){const l=dec(a.litros);if(isFinite(l))return l;const v=dec(a.valor),p=dec(a.preco);return v>0&&p>0?v/p:NaN}
+function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFinite(l)&&p>0&&!isFinite(v))return'Valor total calculado: '+brl(l*p);if(!isFinite(l)&&v>0&&p>0)return'Litros calculados: '+fmt2(v/p)+' L';return''}
+function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');if(e.nf&&!cnpjOk(e.cnpj))f.push('CNPJ');return f}
+function render(){{const p=document.getElementById('infoPop');if(p)p.remove()}
+ document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
+ const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes,admin:vAdmin}[view]||vInicio;
+ {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView||libView)?'none':''}
+ $('#app').innerHTML=v();}
+function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
+function header(t,back){return`<div class="row" style="margin-bottom:4px">${back?`<a href="#${back}" class="btn2" aria-label="Voltar" style="width:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>`:''}<h1 style="flex:1">${t}</h1></div>`}
+function notice(){if(offline&&dbErr==='permission-denied')return`<div class="banner a" style="margin-top:10px">Sua conta ainda não tem acesso aos dados. Toque em ☰ → Ajustes → Sair da conta e entre de novo. Se continuar, confirme o e-mail pelo link enviado.</div>`;if(offline)return`<div class="banner a" style="margin-top:10px">Sem conexão com o banco de dados. O que você digitar fica guardado neste aparelho.</div>`;return''}
+// ---------- INÍCIO
+function agendHtml(aberta){const ag=rotas.filter(r=>r.status==='agendada').sort((a,b)=>(a.data+(a.bloco?.inicio||'')).localeCompare(b.data+(b.bloco?.inicio||'')));if(!ag.length)return'';const h=hoje();
+ return`<h2>Agendados</h2><div class="card list" style="padding:2px 14px">${ag.map(r=>{const d=durMin(r.bloco?.inicio,r.bloco?.fim);const vh=dec(r.bloco?.valor)/(d/60);
+ return`<div class="it"><button data-act="agStart" data-id="${esc(r.id)}" ${aberta?'disabled':''} style="flex:1;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--ink);min-height:44px"><div style="font-weight:600;font-size:14px">${r.data===h?'Hoje':esc(dataBR(r.data).slice(0,5))}${r.bloco?' · '+esc(r.bloco.inicio+'–'+r.bloco.fim):''} · ${esc(r.empresaNome)}</div><div class="small">${r.bloco?esc(r.bloco.estacao)+' · '+brl(dec(r.bloco.valor))+(isFinite(vh)&&vh>0?' · '+brl(vh)+'/h':''):horasDe(r)>0?'bloco '+fmt1(horasDe(r))+'h · '+brl(horasDe(r)*dec(r.valorUnit)):''}</div><div class="small" style="color:var(--g)">${aberta?'Termine a rota em andamento antes':'Toque para começar a registrar'}</div></button>
+ <button class="link" style="color:var(--mute)" data-act="agDel" data-id="${esc(r.id)}" aria-label="Excluir agendamento">Excluir</button></div>`}).join('')}</div>`}
+function periodo(p,d0){const d=d0||hoje();if(p==='dia')return[d,d];if(p==='semana'){const x=new Date(d+'T12:00:00');const dw=(x.getDay()+6)%7;const ini=new Date(x);ini.setDate(x.getDate()-dw);const fim=new Date(ini);fim.setDate(ini.getDate()+6);return[iso(ini),iso(fim)]}
+ if(p==='3m'||p==='6m'){const x=new Date(d+'T12:00:00');x.setMonth(x.getMonth()-(p==='3m'?2:5),1);return[iso(x),d]}
+ if(p==='quinzena'){const ym=d.slice(0,7);const x=new Date(d+'T12:00:00');const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return x.getDate()<=15?[ym+'-01',ym+'-15']:[ym+'-16',ym+'-'+last]}{const x=new Date(d+'T12:00:00');const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return[d.slice(0,7)+'-01',d.slice(0,7)+'-'+String(last).padStart(2,'0')]}}
+let maisOpen='';
+function maisHtml(key,mais,sel,act,kAttr){const cur0=mais.find(m=>m[0]===sel);const op=maisOpen===key;
+ return`<span style="position:relative;display:inline-block"><button class="chip ${cur0?'on':'add'}" data-act="maisTog" data-v="${key}" aria-expanded="${op}">${cur0?esc(cur0[1]):'Mais'} ▾</button>${op?`<div data-act="maisTog" data-v="" aria-hidden="true" style="position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.25)"></div><div class="card list" style="padding:2px 14px;position:absolute;right:0;top:40px;width:200px;z-index:15;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:none">${mais.map(([v,l])=>`<button class="it" data-act="${act}" ${kAttr} data-v="${v}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-weight:600;font-size:15px;color:var(--ink);min-height:44px;text-align:left;cursor:pointer">${esc(l)}<span style="flex:1"></span><span style="color:${sel===v?'var(--g)':'var(--mute)'}">${sel===v?'✓':'›'}</span></button>`).join('')}</div>`:''}</span>`}
+const PS={an:{p:'mes',n:0,ini:'',fim:'',mais:false},pg:{p:'mes',n:0,ini:'',fim:'',mais:false}};
+function refDate(p,n){if(!n)return hoje();if(p==='semana')return addDias(hoje(),7*n);
+ if(p==='quinzena'){let d=hoje();for(let i=0;i<Math.abs(n);i++){const[a,b]=periodo('quinzena',d);d=n<0?addDias(a,-1):addDias(b,1)}return d}
+ if(p==='mes'){const x=new Date(hoje()+'T12:00:00');x.setDate(1);x.setMonth(x.getMonth()+n);return iso(x)}return hoje()}
+function perRange(k){const o=PS[k];if(o.p==='tudo')return['0000-00-00','9999-12-31'];if(o.p==='custom')return[o.ini||'0000-00-00',o.fim||'9999-12-31'];return periodo(o.p,refDate(o.p,o.n))}
+function perLabel(k){const o=PS[k];const[a,b]=perRange(k);if(o.p==='tudo')return'Todas as datas';const h=hoje();
+ if(o.p==='custom')return(o.ini?dataBR(o.ini):'início')+' a '+(o.fim?dataBR(o.fim):'hoje');if(o.p==='mes'){const t=new Date(a+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)}return dataBR(a)+' a '+dataBR(b>h?h:b)}
+function perHtml(k){const o=PS[k];const pers=[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']],mais=[['3m','3 meses'],['6m','6 meses'],['tudo','Tudo'],['custom','Escolher datas']];const nav=['semana','quinzena','mes'].includes(o.p);
+ return`<div class="chips sm" style="margin-top:8px">${pers.map(([v,l])=>`<button class="chip ${o.p===v?'on':''}" data-act="perSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}${maisHtml(k,mais,o.p,'perSet','data-k="'+k+'"')}</div>
+ ${o.p==='custom'?`<div class="grid2" style="margin-top:8px"><label class="f">De<input type="date" value="${esc(o.ini)}" data-pf="${k}.ini"></label><label class="f">Até<input type="date" value="${esc(o.fim)}" data-pf="${k}.fim"></label></div>`:''}
+ ${nav?`<div class="row" style="margin-top:6px;gap:6px"><button class="btn2" data-act="perNav" data-k="${k}" data-v="-1" aria-label="Período anterior" style="width:44px">‹</button><b style="flex:1;text-align:center;font-size:14px">${esc(perLabel(k))}</b><button class="btn2" data-act="perNav" data-k="${k}" data-v="1" aria-label="Próximo período" style="width:44px" ${o.n>=0?'disabled':''}>›</button></div>`:''}`}
+const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+const PER={dia:['dia','do dia'],semana:['semana','da semana'],mes:['mês','do mês']};
+function totais(p){const[a,b]=periodo(p);const cs=rotas.filter(r=>r.status==='fechada'&&r.data>=a&&r.data<=b).map(calc);const sum=k=>cs.reduce((s,c)=>s+(isFinite(c[k])?c[k]:0),0);const rec=sum('receita'),luc=sum('lucro');return{n:cs.length,rec,luc,comb:sum('comb'),mg:rec>0?luc/rec:NaN}}
+function metaPara(p){const m=dec(cfg.meta);if(!(m>0))return NaN;const base0=cfg.metaPer||'mes';const porDia={dia:1,semana:7,mes:30}[base0];return m/porDia*({dia:1,semana:7,mes:30}[p])}
+function loadingHtml(){return(!loaded.e||!loaded.r)&&!offline?`<p class="mute" style="margin-top:12px">Carregando seus dados…</p>`:''}
+function vInicio(){
+ const aberta=rotas.find(r=>r.status==='aberta');const prox=aberta?ET(aberta).find(([k])=>!aberta.etapas?.[k]?.ok):null;
+ const p0=cfg.metaPer||'mes';const pMain=swap?(p0==='semana'?'mes':'semana'):p0;const pSmall=pMain==='semana'?'mes':'semana';
+ const T=totais(pMain),t2=totais(pSmall);const meta=metaPara(pMain),meta2=metaPara(pSmall);
+ const pg=pagResumo();const fe=rotas.filter(r=>r.status==='fechada');const ult=fe.slice(0,5);
+ const dia=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+ const pct=meta>0?Math.max(0,Math.min(1,T.luc/meta)):0;
+ return`<div style="position:relative"><div class="row"><div style="flex:1"><div class="mute" style="text-transform:capitalize">${esc(dia)}</div><h1>Controle de rotas</h1></div>
+ <button class="btn2" data-act="menu" aria-label="Abrir menu" aria-expanded="${menuOpen}" style="width:44px;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+ ${menuOpen?`<div data-act="menu" aria-hidden="true" style="position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.25)"></div><div class="card list" style="padding:2px 14px;position:absolute;right:0;top:48px;width:min(260px,100%);z-index:15;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:none">${[['rotas','Histórico de rotas'],['empresas','Empresas'],['analises','Análises'],['pagamentos','Pagamentos'],['ajustes','Ajustes e meta'],...(window._admin?[['admin','Modo administrador']]:[])].map(([h,l])=>`<a href="#${h}" class="it" style="text-decoration:none;color:var(--ink);font-weight:600;min-height:44px">${l}<span style="flex:1"></span><span style="color:var(--mute)">›</span></a>`).join('')}</div>`:''}</div>
+ ${notice()}${loadingHtml()}
+ ${aberta?`<a href="#rota" class="banner g" style="margin-top:12px"><span style="width:8px;height:8px;border-radius:4px;background:var(--g)"></span><span style="flex:1">Rota ${esc(aberta.empresaNome)} em andamento${prox?' · próxima: '+esc(prox[1]):''}</span><b>Continuar</b></a>`:''}
+ <div class="card"><div class="row"><span class="mute">Lucro ${PER[pMain][1]}</span>${info('lucro','lucro')}<span style="flex:1"></span>${meta>0?`<span class="small">meta ${brl(meta)}</span>`:''}</div>${tip('lucro')}
+ <div class="row" style="align-items:baseline;gap:10px;margin-top:6px;flex-wrap:wrap"><span class="num big" style="color:var(--g2)">${brl(T.luc)}</span>${isFinite(T.mg)?`<span class="tag g" style="font-size:13px">${Math.round(T.mg*100)}% de margem</span>`:''}</div>
+ <div class="row mute" style="flex-wrap:wrap;gap:4px 16px;margin-top:2px"><span>Ganho total <b style="color:var(--ink)">${brl(T.rec)}</b></span><span>Combustível <b style="color:var(--ink)">${brl(T.comb)}</b></span><span>${T.n} rota${T.n===1?'':'s'}</span></div>
+ ${meta>0?`<div class="bar" style="height:14px;border-radius:7px;margin-top:12px"><div style="width:${(pct*100).toFixed(1)}%;background:var(--g)"></div></div><div class="small" style="margin-top:6px">${T.luc>=meta?'Meta batida!':'Faltam '+brl(meta-T.luc)+' para a meta'}</div>`:`<div class="small" style="margin-top:8px"><a href="#ajustes" style="color:var(--g)">Defina sua meta de lucro</a> para acompanhar aqui.</div>`}</div>
+ <div class="grid2" style="margin-top:10px"><button class="card" data-act="swap" style="margin:0;text-align:left;font:inherit;color:var(--ink)"><div class="small">Lucro ${PER[pSmall][1]}</div><div class="num" style="font-size:20px">${brl(t2.luc)}</div>${meta2>0?`<div class="bar" style="height:6px;margin-top:8px"><div style="width:${(Math.max(0,Math.min(1,t2.luc/meta2))*100).toFixed(1)}%;background:var(--g)"></div></div>`:''}<div class="small" style="margin-top:6px">Toque para destacar</div></button>
+ <a href="#pagamentos" class="card" style="margin:0;text-decoration:none;color:var(--ink)"><div class="small">A receber</div><div class="num" style="font-size:20px">${brl(pg.aReceber)}</div><div class="small" style="margin-top:6px">${pg.prox?'Próximo: '+esc(pg.prox):'Ver pagamentos'}</div></a></div>
+ ${pg.nfVal>0?`<div class="banner a" style="margin-top:10px"><span style="flex:1">Notas a enviar: ${pg.nfN} · <b>${brl(pg.nfVal)}</b></span></div>`:''}
+ <button class="card row" data-act="histTog" aria-expanded="${histOpen}" style="width:100%;font:inherit;color:var(--ink);margin-top:14px"><b style="flex:1;text-align:left;font-family:'Space Grotesk',sans-serif">Histórico de rotas</b><span class="small">${fe.length} rota${fe.length===1?'':'s'}</span><span style="color:var(--mute)">${histOpen?'▴':'▾'}</span></button>
+ ${histOpen?`<div class="card list" style="padding:2px 14px;margin-top:6px">${ult.length?ult.map(itemRota).join(''):`<p class="mute">${(!loaded.r&&!offline)?'Carregando…':'Nenhuma rota concluída ainda.'}</p>`}${fe.length>5?`<a href="#rotas" class="btn2" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);margin:10px 0">Ver mais (${fe.length-5})</a>`:''}</div>`:''}`}
+// ---------- PAGAMENTOS
+function cicloDe(emp,d){const c=emp?.ciclo||'semanal';const x=new Date(d+'T12:00:00');
+ if(c==='diario')return{key:d,ini:d,fim:d,label:dataBR(d)};
+ if(c==='semanal'){const fd=fechaDe(emp);const y=new Date(x);while(y.getDay()!==fd)y.setDate(y.getDate()+1);const fim=iso(y);const z=new Date(y);z.setDate(y.getDate()-6);const ini=iso(z);return{key:ini,ini,fim,label:dataBR(ini).slice(0,5)+' a '+dataBR(fim).slice(0,5)}}
+ if(c==='quinzenal'){const ym=d.slice(0,7);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();if(x.getDate()<=15)return{key:ym+'-a',ini:ym+'-01',fim:ym+'-15',label:'1ª quinzena (1 a 15/'+ym.slice(5)+')'};return{key:ym+'-b',ini:ym+'-16',fim:ym+'-'+last,label:'2ª quinzena (16 a '+last+'/'+ym.slice(5)+')'}}
+ const ym=d.slice(0,7);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return{key:ym,ini:ym+'-01',fim:ym+'-'+last,label:'mês '+ym.slice(5)+'/'+ym.slice(0,4)}}
+const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+(n||0));return iso(x)};
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];const DIASL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function fechaDe(emp){return emp&&emp.diaSemana?(+emp.diaSemana+6)%7:0}
+const util=d=>{const x=new Date(d+'T12:00:00');while(x.getDay()===0||x.getDay()===6)x.setDate(x.getDate()+1);return iso(x)};
+const diaMes=(y,m,dd)=>{const last=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(Math.max(1,dd),last)))};
+function pagtoDe(emp,c){const ci=emp?.ciclo;const f=new Date(c.fim+'T12:00:00');let d;const n=parseInt(emp?.diasPagar,10);
+ if(ci==='diario')d=addDias(c.fim,1);
+ else if(ci==='semanal'&&emp?.diaSemana)d=addDias(c.fim,1);
+ else if(ci==='quinzenal'&&(emp?.q1Dia||emp?.q2Dia)){const first=f.getDate()<=15;const dd=parseInt(first?emp.q1Dia:emp.q2Dia,10);if(isFinite(dd)){const y=f.getFullYear(),m=f.getMonth();d=first?(dd>15?diaMes(y,m,dd):diaMes(y,m+1,dd)):diaMes(y,m+1,dd)}else d=addDias(c.fim,isFinite(n)?n:0)}
+ else if(ci==='mensal'&&emp?.mesDia){const dd=parseInt(emp.mesDia,10);d=isFinite(dd)?diaMes(f.getFullYear(),f.getMonth()+1,dd):addDias(c.fim,isFinite(n)?n:0)}
+ else d=addDias(c.fim,isFinite(n)?n:0);
+ return util(d)}
+function exPag(){const fake={...E};const ci=E.ciclo;const fmt=(d)=>DIASL[new Date(d+'T12:00:00').getDay()]+' '+dataBR(d).slice(0,5);const h=hoje();
+ const ex=(d)=>{const c=cicloDe(fake,d);return'rota de '+fmt(d)+' → recebe '+fmt(pagtoDe(fake,c))};
+ if(ci==='diario'){const x=new Date();while(x.getDay()!==5)x.setDate(x.getDate()+1);const sx=iso(x);x.setDate(x.getDate()+1);return'Recebe no dia útil seguinte. Exemplo: '+ex(sx)+'; '+ex(iso(x))+'.'}
+ if(ci==='semanal'){if(!E.diaSemana)return'Escolha o dia em que o dinheiro cai.';const ds=+E.diaSemana;const x=new Date();while(x.getDay()!==ds)x.setDate(x.getDate()+1);const a=iso(x);x.setDate(x.getDate()-1);const b=iso(x);return'A semana vai de '+DIASL[ds]+' a '+DIASL[(ds+6)%7]+'. Exemplo: '+ex(b)+'; '+ex(a)+'.'}
+ if(ci==='quinzenal'){const ym=h.slice(0,7);return'Exemplo: '+ex(ym+'-10')+'; '+ex(ym+'-20')+'.'}
+ if(ci==='mensal'){return'Exemplo: '+ex(h.slice(0,7)+'-10')+'.'}return''}
+function qtd(r){const c=calc(r);if(r.forma==='pacote')return{p:isFinite(c.entregues)?c.entregues:0,h:0,b:0};if(r.forma==='bloco'){const m=durMin(r.bloco?.inicio,r.bloco?.fim);return{p:0,h:isFinite(m)?m/60:(r.bloco?.durMin||0)/60,b:1}}
+ {const hb=horasDe(r);if(hb>0)return{p:0,h:hb,b:1}}let h=NaN;if(!isFinite(h))h=c.tRota/60;return{p:0,h:isFinite(h)?h:0,b:0}}
+function qtdTxt(q){const hs=x=>{const m=Math.round(x*60);return Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'')};const t=[];if(q.p)t.push(q.p+' pacote'+(q.p>1?'s':''));if(q.b)t.push(q.b+' bloco'+(q.b>1?'s':'')+(q.h?' ('+hs(q.h)+')':''));else if(q.h)t.push(hs(q.h));return t.join(' · ')}
+function ciclosPag(){const m=new Map();const h=hoje();rotas.filter(r=>r.status==='fechada').forEach(r=>{const emp=getEmp(r.empresaId);const c=cicloDe(emp,r.data);const pg=pagtoDe(emp,c);const id=(r.empresaId||'x')+'_'+pg;
+ if(!m.has(id))m.set(id,{id,emp,empId:r.empresaId,empresaNome:emp?emp.nome:r.empresaNome,pagto:pg,ciclos:new Map(),fim:'',valor:0,comb:0,n:0,auxKm:false,dias:[]});const g=m.get(id);const k=calc(r);const v=isFinite(k.receita)?k.receita:0;
+ g.valor+=v;g.comb+=isFinite(k.comb)?k.comb:0;g.n++;if(!r.pago)g.algumAberto=true;g.ciclos.set(c.key,c);if(c.fim>g.fim)g.fim=c.fim;const q=qtd(r);g.q=g.q||{p:0,h:0,b:0};g.q.p+=q.p;g.q.h+=q.h;g.q.b+=q.b;g.dias.push({data:r.data,v,regiao:r.etapas?.carregado?.regiao||'',id:r.id,q});if(r.auxilio?.ativo&&r.auxilio.tipo==='km')g.auxKm=true});
+ return[...m.values()].map(g=>{const st=pags[g.id]||{};const cs=[...g.ciclos.values()];g.label=g.emp?.ciclo==='diario'?'dias '+[...new Set(g.dias.map(x=>x.data))].sort().map(x=>dataBR(x).slice(0,5)).join(', '):cs.map(c=>c.label).join(' + ');
+  g.fechado=g.fim<h;g.nf=!!g.emp?.nf;g.nfDia=addDias(g.fim,parseInt(g.emp?.nfDias,10)||1);g.pago=!!st.pago||(!g.algumAberto&&st.pago!==false);g.nfEnviada=!!st.nfEnviada;g.recebido=st.recebido;g.status=g.pago?'pago':(g.nf&&!g.nfEnviada&&g.fechado)?'nf':'receber';g.nfBreve=g.nf&&!g.nfEnviada&&!g.pago&&!g.fechado;g.dias.sort((a,b)=>a.data<b.data?-1:1);return g}).sort((a,b)=>a.pagto<b.pagto?-1:1)}
+function nfPend(cs){const h=hoje();return cs.filter(c=>c.nf&&!c.nfEnviada&&!c.pago&&(c.fechado||c.fim<=addDias(h,5)))}
+function pagResumo(){const cs=ciclosPag();const h0=hoje();const breve=cs.filter(c=>c.nfBreve&&c.fim<=addDias(h0,3));const nf=cs.filter(c=>c.status==='nf');const ar=cs.filter(c=>c.status!=='pago');const prox=ar.filter(c=>c.status==='receber')[0];
+ const np=nfPend(cs);return{breve,nfVal:np.reduce((s,c)=>s+c.valor,0),nfN:np.length,nfTxt:'',aReceber:ar.reduce((s,c)=>s+c.valor,0),prox:prox?dataBR(prox.pagto).slice(0,5)+' · '+prox.empresaNome:''}}
+let pgOpen=new Set(),pgEmp='',pgRecExp=false,anOpen=new Set();
+function vPag(){const all=ciclosPag();const cs=pgEmp?all.filter(c=>c.empId===pgEmp):all;const sum=f=>cs.filter(f).reduce((s,c)=>s+c.valor,0);const nf=cs.filter(c=>c.status==='nf'),ar=cs.filter(c=>c.status==='receber'||c.status==='nf');const[pa,pb]=perRange('pg');const pgAll=cs.filter(c=>c.status==='pago'&&c.pagto>=pa&&c.pagto<=pb).reverse();const pg=pgRecExp?pgAll:pgAll.slice(0,7);const h=hoje();
+ const bruto=pgAll.reduce((s,c)=>{const r=dec(c.recebido);return s+(c.recebido!==''&&c.recebido!=null&&isFinite(r)?r:c.valor)},0),combP=pgAll.reduce((s,c)=>s+(c.comb||0),0),liq=bruto-combP;
+ const emps=[...new Map(all.map(c=>[c.empId,c.empresaNome])).entries()];
+ const dias=c=>pgOpen.has(c.id)?`<div style="width:100%;background:var(--soft);border-radius:10px;padding:6px 10px;margin-top:4px">${c.dias.map(x=>`<div class="row small" style="padding:4px 0"><span style="flex:1;color:var(--ink)">${esc(dataBR(x.data).slice(0,5))} · ${esc(new Date(x.data+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}))}${x.q&&qtdTxt(x.q)?' · '+esc(qtdTxt(x.q)):''}${x.regiao?' · '+esc(x.regiao):''}</span><b style="color:var(--ink)">${brl(x.v)}</b></div>`).join('')}</div>`:'';
+ const item=c=>`<div class="it" style="flex-wrap:wrap"><button data-act="pgOpen" data-id="${esc(c.id)}" aria-expanded="${pgOpen.has(c.id)}" style="flex:1;min-width:160px;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--ink)"><div style="font-weight:600;font-size:14px">${esc(c.empresaNome)} · ${c.pago?'recebido':'recebe'} ${esc(dataBR(c.pagto).slice(0,5))} <span style="color:var(--mute)">${pgOpen.has(c.id)?'▴':'▾'}</span></div><div class="small">${esc(c.label)} · ${c.n} rota${c.n>1?'s':''}${c.q&&qtdTxt(c.q)?' · <b style="color:var(--ink)">'+esc(qtdTxt(c.q))+'</b>':''}${!c.pago&&!c.fechado?' · ciclo em andamento':''}${c.pago&&c.recebido&&isFinite(dec(c.recebido))?' · caiu '+brl(dec(c.recebido))+(Math.abs(dec(c.recebido)-c.valor)>=0.01?' (diferença '+brl(dec(c.recebido)-c.valor)+')':''):''}</div></button>
+ ${(()=>{const podePagar=c.fim<=addDias(hoje(),1);const tag=c.status==='nf'?`<span class="tag a">Falta nota</span>`:c.nfBreve?`<span class="tag" style="background:var(--abg);color:var(--a)">Nota após ${esc(dataBR(c.fim).slice(0,5))}</span>`:'';
+ const btn=c.pago?(c.pagto.slice(0,7)===hoje().slice(0,7)?`<button class="link" data-act="pgDesfaz" data-id="${esc(c.id)}">Desfazer</button>`:''):!podePagar?'':c.auxKm?`<button class="btn2" data-act="pgConf" data-id="${esc(c.id)}" style="min-height:34px;font-size:13px">Conferir</button>`:`<button class="btn2" data-act="pgPago" data-id="${esc(c.id)}" style="min-height:34px;font-size:13px">Pago</button>`;
+ return`<div class="col" style="gap:4px;align-items:flex-end;text-align:right;min-width:96px;margin-left:auto"><div style="font-weight:600;font-size:14px;white-space:nowrap">${brl(c.valor)}</div>${tag}${btn}</div>`})()}
+ ${pgConf===c.id?`<div class="row" style="width:100%"><input id="pgVal" inputmode="decimal" placeholder="Valor que caiu (R$)"><button class="btn2" data-act="pgPago" data-id="${esc(c.id)}">Salvar</button></div>`:''}${dias(c)}</div>`;
+ return header('Pagamentos','inicio')+notice()+loadingHtml()+`${emps.length>1?`<div class="chips sm" style="margin-top:10px"><button class="chip ${!pgEmp?'on':''}" data-act="pgEmp" data-v="">Todas</button>${emps.map(([id,n])=>`<button class="chip ${pgEmp===id?'on':''}" data-act="pgEmp" data-v="${esc(id)}">${esc(n)}</button>`).join('')}</div>`:''}
+ <div class="grid2" style="margin-top:12px"><div class="card" style="margin:0;padding:10px;border:0;background:var(--soft)"><div class="small">A receber</div><div class="num">${brl(sum(c=>c.status==='receber'))}</div></div><div class="card" style="margin:0;padding:10px;background:var(--abg);border:0"><div class="small" style="color:var(--a)">Falta nota</div><div class="num" style="color:var(--a)">${brl(sum(c=>c.status==='nf'))}</div></div></div>
+ ${(()=>{const np=nfPend(cs);if(!np.length)return'';const tot=np.reduce((x,c)=>x+c.valor,0);
+ return`<button class="banner a" data-act="nfTog" aria-expanded="${nfOpen}" style="width:100%;border:0;margin-top:12px;font:inherit;text-align:left"><span style="flex:1">Notas a enviar: ${np.length} · <b>${brl(tot)}</b></span><b>${nfOpen?'▴':'▾'}</b></button>${nfOpen?`<div class="card list" style="padding:2px 14px;margin-top:6px">${np.map(c=>{const dd=Math.round((new Date(c.fim+'T12:00:00')-new Date(h+'T12:00:00'))/864e5);return`<div class="it" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><div style="font-weight:600;font-size:14px">${esc(c.empresaNome)} · ${esc(c.label)}</div><div class="small">${c.fechado?'Período fechado · enviar já':(dd<=0?'Fecha hoje':'Fecha em '+dd+' dia'+(dd>1?'s':''))+' · prepare a nota'}${c.q&&qtdTxt(c.q)?' · <b style="color:var(--ink)">'+esc(qtdTxt(c.q))+'</b>':''} · recebe ${esc(dataBR(c.pagto).slice(0,5))}</div></div><b style="font-size:14px">${brl(c.valor)}</b></div>`}).join('')}</div>`:''}`})()}
+ <h2 class="row" style="gap:6px">A receber ${info('recInfo','a receber')}</h2><div class="card list" style="padding:2px 14px">${ar.length?ar.map(item).join(''):'<p class="mute">Nada a receber.</p>'}</div>
+ <h2>Recebidos</h2>${perHtml('pg')}
+ <div class="card col" style="gap:8px"><div class="row" style="align-items:baseline"><span class="mute row" style="flex:1;gap:6px">Líquido recebido ${info('liquido','bruto e líquido')}</span><span class="num" style="font-size:24px;color:var(--g2)">${brl(liq)}</span></div>
+ <div class="row small" style="gap:4px 16px;flex-wrap:wrap"><span>Bruto <b style="color:var(--ink)">${brl(bruto)}</b></span><span>Combustível <b style="color:var(--ink)">− ${brl(combP)}</b></span><span>${pgAll.length} pagamento${pgAll.length===1?'':'s'}</span></div></div>
+ <div class="card list" style="padding:2px 14px">${pg.length?pg.map(item).join(''):'<p class="mute">Nenhum pagamento recebido neste período.</p>'}${pgAll.length>7?`<button class="btn2" data-act="pgRecExp" style="width:100%;margin:10px 0">${pgRecExp?'Mostrar só os 7 mais recentes':'Ver todos ('+pgAll.length+')'}</button>`:''}</div>`}
+let rotaHome=false,pgConf=null,histOpen=false,anModo='regiao',anMais=false;
+function setPag(id,patch){const cur0=pags[id]||{id};const n={...cur0,...patch,id};pags[id]=n;if(base)write(base.collection('pagamentos').doc(id),n);render()}
+// ---------- ANÁLISES
+let anPer='mes';
+let ADM={stats:null,err:''};
+function admVagas(){if(!db)return;const ids=['1','2','3'];Promise.all(ids.map(i=>db.doc('vagas/'+i).get())).then(sn=>{guardaVagas(sn,ids);if(view==='admin')render()}).catch(()=>{})}
+function admLoad(){if(!db||!window._admin)return;loadCatalogo();admVagas();db.collection('stats').get().then(s=>{ADM.stats=s.docs.map(d=>({...d.data(),_id:d.id}));ADM.err='';if(view==='admin')render()}).catch(e=>{ADM.err='Não consegui ler as estatísticas. Confira se as regras novas do Firebase foram publicadas.';if(view==='admin')render()})}
+const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
+const ACAO_TXT={rotaConcluida:'Rotas concluídas',pagamentoRecebido:'Pagamentos marcados',abastecimento:'Abastecimentos salvos',pausa:'Pausas usadas',juntar:'Rotas juntadas'};
+function vAdmin(){if(!window._admin)return vInicio();const st=ADM.stats||[];const vg=window._vagas||{};
+ const soma=g=>{const o={};st.forEach(u=>Object.entries(u[g]||{}).forEach(([k,v])=>{if(k!=='admin')o[k]=(o[k]||0)+(+v||0)}));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+ const barras=(lst,txt)=>{const mx=Math.max(1,...lst.map(x=>x[1]));return lst.length?lst.map(([k,v])=>`<div class="col" style="gap:3px"><div class="row small"><span style="flex:1;color:var(--ink)">${esc(txt[k]||k)}</span><b style="color:var(--ink)">${v}</b></div><div class="bar"><div style="width:${(v/mx*100).toFixed(1)}%;background:var(--g)"></div></div></div>`).join(''):'<p class="mute" style="margin:0">Ainda sem dados.</p>'};
+ const usoCat=id=>st.filter(u=>u.catUsados&&u.catUsados[id]).length;
+ const usuarios=st.map(u=>`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b style="font-size:14px">${esc(u.email||'(sem e-mail)')}</b><span class="small" style="display:block">Vaga ${esc(vg[u._id]||'?')} · ${num0(u.aberturas)} aberturas · ${num0((u.acoes||{}).rotaConcluida)} rotas concluídas</span></span><span class="small">${u.ultimoAcesso?new Date(u.ultimoAcesso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'—'}</span></div>`).join('');
+ const cat=[...catTodos].sort((a,b)=>(a.removido?1:0)-(b.removido?1:0)||usoCat(b._id)-usoCat(a._id)||a.nome.localeCompare(b.nome)).map(c=>`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line);${c.removido?'opacity:.55':''}"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b>${c.verificada?' <span class="tag g">✓ verificada</span>':''}${c.removido?' <span class="tag a">removida</span>':''}<span class="small" style="display:block">${esc({pacote:'Pacote',hora:'Hora',bloco:'Bloco'}[c.forma]||'')}${c.cnpj?' · '+esc(c.cnpj):''} · criada pela vaga ${esc(vg[c.criadoPor]||'?')} · usada por ${usoCat(c._id)}</span></span>${c.removido?`<button class="link" data-act="admRest" data-v="${esc(c._id)}">Restaurar</button>`:`<button class="link" style="color:var(--r)" data-act="admRem" data-v="${esc(c._id)}">Remover</button>`}</div>`).join('');
+ const ST_TXT={ativo:['Liberado','g'],pendente:['Aguardando aprovação','a'],bloqueado:['Bloqueado','r']};
+ const vagasH=Object.values(window._vagaDocs||{}).filter(d=>['1','2','3'].includes(d.n)).sort((a,b)=>a.n.localeCompare(b.n)).map(d=>{const s=vagaSt(d);const t=ST_TXT[s]||[s,'a'];const em=d.email||(st.find(u=>u._id===d.uid)||{}).email||'(sem e-mail)';
+  const bts=d.n==='1'?'<span class="small">Você (administrador)</span>':`${s!=='ativo'?`<button class="link" data-act="admVagaSt" data-k="${esc(d.n)}" data-v="ativo">${s==='pendente'?'Aprovar':'Desbloquear'}</button>`:''}${s!=='bloqueado'?`<button class="link" style="color:var(--r)" data-act="admVagaSt" data-k="${esc(d.n)}" data-v="bloqueado">Bloquear</button>`:''}<button class="link" style="color:var(--r)" data-act="admVagaDel" data-k="${esc(d.n)}">Liberar vaga</button>`;
+  return`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><span style="flex:1;min-width:160px"><b style="font-size:14px">${esc(em)}</b><span class="small" style="display:block">Vaga ${esc(d.n)} · <span class="tag ${t[1]}">${esc(t[0])}</span></span></span><span class="row" style="gap:12px">${bts}</span></div>`}).join('');
+ return header('Modo administrador','inicio')+`${ADM.err?`<div class="banner a" style="margin-top:12px">${esc(ADM.err)}</div>`:''}
+ <div class="small" style="margin-top:8px">Só aparece para a conta da vaga 1. <button class="link" data-act="admRecarregar">Atualizar</button></div>
+ <h2 class="row" style="gap:6px">Vagas ${info('admVagas','vagas')}</h2><div class="card" style="padding:2px 14px">${vagasH||'<p class="mute">Nenhuma vaga ocupada.</p>'}</div>
+ <h2>Usuários (${st.length})</h2><div class="card" style="padding:2px 14px">${usuarios||'<p class="mute">Ainda sem dados.</p>'}</div>
+ <h2>Telas mais acessadas</h2><div class="card col" style="gap:10px">${barras(soma('telas'),TELA_TXT)}</div>
+ <h2>Funções mais usadas</h2><div class="card col" style="gap:10px">${barras(soma('acoes'),ACAO_TXT)}</div>
+ ${(()=>{const fora=empresas.filter(e=>{const c=catTodos.find(x=>x._id===normNome(e.nome));return !c||c.removido}).map(e=>{const c=catTodos.find(x=>x._id===normNome(e.nome));const m=c&&c.removido?'removida por você do catálogo':catMotivo(e)||'vai entrar na próxima abertura do app';return`<a href="#empresa-${esc(e.id)}" class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)"><span style="flex:1"><b style="font-size:14px">${esc(e.nome)}</b><span class="small" style="display:block">${esc(m)}</span></span><span style="color:var(--mute)">›</span></a>`}).join('');return fora?`<h2>Suas empresas fora do catálogo</h2><div class="card" style="padding:2px 14px">${fora}</div>`:''})()}
+ <h2 class="row" style="gap:6px">Catálogo de empresas (${catTodos.filter(c=>!c.removido).length}) ${info('admCat','catálogo')}</h2><div class="card" style="padding:2px 14px">${cat||'<p class="mute">Catálogo vazio.</p>'}</div>`}
+function vAnal(){const[a,b]=perRange('an');const rs=rotas.filter(r=>r.status==='fechada'&&r.data>=a&&r.data<=b);
+ const grp=(keyf)=>{const m=new Map();rs.forEach(r=>{const k=keyf(r);if(!k)return;const c=calc(r);const hrs=(isFinite(c.tRota)?c.tRota:durMin(r.bloco?.inicio,r.bloco?.fim))/60;if(!m.has(k))m.set(k,{k,n:0,ent:0,car:0,dev:0,luc:0,rec:0,h:0,dias:[]});const g=m.get(k);g.n++;g.dias.push({id:r.id,data:r.data,luc:c.lucro,ent:c.entregues,car:c.carreg,emp:r.empresaNome,reg:r.etapas?.carregado?.regiao||''});g.luc+=isFinite(c.lucro)?c.lucro:0;g.rec+=isFinite(c.receita)?c.receita:0;if(isFinite(hrs))g.h+=hrs;if(c.carreg>0){g.car+=c.carreg;g.ent+=c.entregues}const dv=num(r.etapas?.ultima?.devolvidos);if(isFinite(dv))g.dev+=dv});return[...m.values()].sort((x,y)=>y.luc-x.luc)};
+ const reg=grp(r=>r.etapas?.carregado?.regiao?.trim()),emp=grp(r=>r.empresaNome);
+ const lista=anModo==='regiao'?reg:emp;
+ return header('Análises','inicio')+notice()+loadingHtml()+`<div class="seg" style="margin-top:12px"><button class="chip ${anModo==='regiao'?'on':''}" data-act="anModo" data-v="regiao">Por região</button><button class="chip ${anModo==='empresa'?'on':''}" data-act="anModo" data-v="empresa">Por transportadora</button></div>
+ ${perHtml('an')}
+ <div class="small" style="margin-top:6px">${PS.an.p==='tudo'?'Todas as datas':esc(dataBR(a==='0000-00-00'?'':a))+(b!=='9999-12-31'?' a '+esc(dataBR(b>hoje()?hoje():b)):'')} · ${rs.length} rota${rs.length===1?'':'s'}</div>
+ <div class="card col"><div class="row" style="gap:6px"><b style="flex:1">${anModo==='regiao'?'Por região':'Por transportadora'}</b>${info('margem','margem')}</div>${tip('margem')}
+ ${lista.length?lista.map(g=>{const p=g.car>0?g.ent/g.car:NaN;const key=anModo+'|'+g.k;const op=anOpen.has(key);const nd=new Set(g.dias.map(x=>x.data)).size;return`<div class="col" style="gap:4px;border-bottom:1px solid var(--line);padding-bottom:10px"><div class="row" style="font-size:14px"><b style="flex:1">${esc(g.k)}</b><span class="num" style="color:var(--g2)">${brl(g.luc)}</span></div>
+ ${isFinite(p)?`<div class="bar"><div style="width:${(p*100).toFixed(1)}%;background:var(--g)"></div><div style="width:${((1-p)*100).toFixed(1)}%;background:var(--r);opacity:.55"></div></div>`:''}
+ <div class="small">${g.n} rota${g.n>1?'s':''}${isFinite(p)?' · '+Math.round(p*100)+'% entregue · '+g.dev+' dev.':''}${g.h>0?' · '+brl(g.luc/g.h)+'/h de lucro':''}${g.rec>0?' · margem '+Math.round(g.luc/g.rec*100)+'%':''}${g.rec>0?' · ganho '+brl(g.rec):''}</div>
+ <button class="link" data-act="anOpen" data-v="${esc(key)}" aria-expanded="${op}" style="align-self:flex-start;padding:0;min-height:32px">${op?'Ocultar dias ▴':'Ver os '+nd+' dia'+(nd>1?'s':'')+' ▾'}</button>
+ ${op?`<div style="background:var(--soft);border-radius:10px;padding:4px 10px">${[...g.dias].sort((x,y)=>x.data<y.data?1:-1).map(x=>{const pe=x.car>0?Math.round(x.ent/x.car*100)+'% entregue':(isFinite(x.ent)?x.ent+' entregues':'');const extra=anModo==='regiao'?x.emp:x.reg;return`<button data-act="abrir" data-id="${esc(x.id)}" class="row small" style="width:100%;border:0;background:none;padding:6px 0;font:inherit;font-size:12px;color:var(--mute);text-align:left;min-height:36px"><span style="flex:1;color:var(--ink)">${esc(dataBR(x.data).slice(0,5))} · ${esc(new Date(x.data+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}))}${extra?' · '+esc(extra):''}${pe?' · '+esc(pe):''}</span><b style="color:var(--g2)">${brl(x.luc)}</b></button>`}).join('')}</div>`:''}</div>`}).join(''):`<p class="mute" style="margin:0">Sem rotas${anModo==='regiao'?' com região':''} neste período.</p>`}</div>`}
+const SERV={rota:'Rota',sameday:'SameDay','rota extr':'Rota extra','rota extra':'Rota extra',resgate:'Resgate','substituição':'Substituição','substituicao':'Substituição'};
+function horasDe(r){if((r.forma||getEmp(r.empresaId)?.forma)!=='hora')return NaN;const h=dec(r.horasBloco);if(h>0)return h;const g=dec(r.ganhoFixo),v=dec(r.valorUnit);return g>0&&v>0?Math.round(g/v*100)/100:NaN}
+function migrarBlocos(){rotas.forEach(r=>{if(r.horasBloco)return;const h=horasDe(r);if(!(h>0))return;const n={...r,horasBloco:String(h).replace('.',',')};
+ if(r.servico){const k=String(r.servico).trim().toLowerCase();n.servico=SERV[k]||String(r.servico).trim()}Object.assign(r,n);write(rotaRef(r.id),n)})}
+function blocoTxt(r){const h=horasDe(r);if(!(h>0))return'';return(r.servico&&r.servico!=='Rota'&&r.servico!=='Resgate'?r.servico+' · ':'')+'bloco '+fmt1(h)+'h'}
+function travada(r){if(!r||r.status!=='fechada')return false;const g=pagMap()[r.id];return!!(g&&g.pago&&g.fechado)}
+function pagStatus(r){const g=pagMap()[r.id];if(!g)return'';
+ return g.status==='pago'?'<span class="tag g">Pago</span>':g.status==='nf'?'<span class="tag a">Falta nota</span>':`<span class="tag" style="background:var(--soft);color:var(--mute)">Receber ${esc(dataBR(g.pagto).slice(0,5))}</span>`}
+let _pm=null,_pmKey='';function pagMap(){const k=rotas.length+'|'+Object.keys(pags).length+'|'+JSON.stringify(pags).length+'|'+empresas.length;if(_pm&&_pmKey===k)return _pm;_pm={};ciclosPag().forEach(g=>g.dias.forEach(x=>_pm[x.id]=g));_pmKey=k;return _pm}
+function itemRota(r){const c=calc(r);const det=r.forma==='bloco'?('bloco '+durTxt(durMin(r.bloco?.inicio,r.bloco?.fim))):r.forma==='hora'?blocoTxt(r):(isFinite(c.entregues)?c.entregues+' entregues':'');
+ const dv=num(r.etapas?.ultima?.devolvidos);
+ return`<div class="it"><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(r.empresaNome)}${r.servico==='Resgate'?' <span class="tag a">Resgate</span>':''}${pausaTot(r).n?` <span class="tag">${pausaTot(r).n} pausa${pausaTot(r).n>1?'s':''}</span>`:''}${r.etapas?.carregado?.regiao?' · '+esc(r.etapas.carregado.regiao):''}</div><div class="small">${esc(dataBR(r.data))} · ${esc(det)}${isFinite(dv)&&dv>0?' · '+dv+' dev.':''}</div><div style="margin-top:3px">${pagStatus(r)}</div></div>
+ <div style="text-align:right"><div style="font-weight:600;font-size:14px;color:var(--g2)">${brl(c.lucro)}</div><div class="small">${isFinite(c.margem)?Math.round(c.margem*100)+'% margem':'lucro do dia'}</div></div>
+ <button class="link" data-act="abrir" data-id="${esc(r.id)}">Ver</button></div>`}
+// ---------- ROTA
+function vRota(){
+ if(startForm&&startForm.passada&&!cur?.passada)return vRotaInicio();
+ if(rotaHome)return vRotaInicio();
+ if(!cur){const a=rotas.find(r=>r.status==='aberta');if(a)cur=JSON.parse(JSON.stringify(a))}
+ if(cur)return vRotaAberta();
+ return vRotaInicio()}
+function vRotaInicio(){
+ if(!empresas.length)return header('Nova rota')+notice()+`<div class="card col"><p style="margin:0">Cadastre primeiro a empresa para quem você faz a rota.</p><a href="#empresa-nova" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Cadastrar empresa</a></div>`;
+ const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',modo:cfg.modoReg||'detalhado'});
+ const emp=getEmp(s.empresaId);let extra='',extraH='';
+ if(emp){
+  if(emp.forma==='bloco'){const est=emp.estacoes||[],hor=emp.horarios||[];const d=durMin(s.inicio,s.fim),vh=dec(s.valor)/(d/60);
+   extra=`<div class="small">Copie da oferta: estação, horário e valor</div>
+   <div class="col" style="gap:6px"><div class="small">Estação</div>${chipsSm(est,s.estacao,'sEst','estacao',s._novaEst,'Nova estação (ex.: DBS7)','sf')}</div>
+   <div class="col" style="gap:6px"><div class="small">Horário do bloco</div>${chipsSm(hor,s.inicio&&s.fim?s.inicio+'-'+s.fim:'','sHor','',s._novoHor||!hor.length,'','sf',x=>x.replace('-','–'))}</div>
+   ${(s._novoHor||!hor.length)?`<div class="grid2"><label class="f">Início<input type="time" value="${esc(s.inicio)}" data-sf="inicio"></label><label class="f">Fim<input type="time" value="${esc(s.fim)}" data-sf="fim"></label></div>`:''}
+   <label class="f">Valor da oferta (R$)<input inputmode="decimal" placeholder="156,00" value="${esc(s.valor)}" data-sf="valor"></label>
+   <div class="grid2"><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Duração</div><div class="num" id="sDur">${durTxt(d)}</div></div><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Valor por hora</div><div class="num" id="sVh">${isFinite(vh)&&vh>0?brl(vh):'—'}</div></div></div>`}
+  else{const vd=valorDia(emp,s.data);if(emp.forma==='hora'){const hs=(emp.horasBlocos&&emp.horasBlocos.length?emp.horasBlocos:['6','4','3','2','1']);const hsel=dec(s.horas);const vu=isFinite(vd)?vd:dec(s.valorUnit);
+   extraH=`<div class="col" style="gap:6px"><div class="row" style="gap:6px"><span class="small">Pagamento referente a bloco</span>${info('hbloco','pagamento referente a bloco')}</div>${tip('hbloco')}
+   <div class="chips sm">${hs.map(x=>`<button class="chip ${s.horas===x&&!s._outraH?'on':''}" data-act="sHoras" data-v="${esc(x)}">${esc(x)}h</button>`).join('')}<button class="chip ${s._outraH?'on':'add'}" data-act="sHorasOutra">+ Outro</button></div>
+   ${s._outraH?`<label class="f">Horas do bloco<input inputmode="decimal" value="${esc(s.horas)}" placeholder="5" data-sf="horas"></label>`:''}
+   <div class="grid2"><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Horas pagas</div><div class="num" id="sHp">${hsel>0?fmt1(hsel)+'h':'—'}</div></div><div class="card" style="margin:0;background:var(--soft);border:0;padding:10px"><div class="small">Valor do bloco</div><div class="num" id="sVb">${hsel>0&&vu>0?brl(hsel*vu):'—'}</div></div></div>
+   ${s.horas?'<button class="link" data-act="sHoras" data-v="" style="min-height:28px;align-self:flex-start;padding:0">Tirar bloco</button>':''}</div>`}
+   const tipo=emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===s.data)?'feriado':isDomingo(s.data)?'domingo':'seg a sáb';
+   extra=`${isFinite(vd)?`<div class="banner g">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}): <b>${brl(vd)}</b></div>`:`<label class="f">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}) — fica salvo no cadastro<input inputmode="decimal" value="${esc(s.valorUnit)}" data-sf="valorUnit"></label>`}
+   ${extraH}`}}
+ const ab=rotas.find(r=>r.status==='aberta');
+ return header(s.passada?'Rota já feita':'Nova rota')+notice()+(!s.passada?rotas.filter(r=>r.status==='aberta').map(r=>`<button class="banner g" data-act="rotaCont" data-id="${esc(r.id)}" style="width:100%;border:0;margin-top:10px;font:inherit;text-align:left"><span style="flex:1">Rota ${esc(r.empresaNome)} de ${esc(dataBR(r.data).slice(0,5))} em andamento</span><b>Continuar</b></button>`).join(''):'')+`<div class="card col">
+ <div class="small">Empresa</div><div class="chips">${empresas.map(e=>`<button class="chip ${s.empresaId===e.id?'on':''}" data-act="sEmp" data-v="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}</div>
+ <label class="f">Data<input type="date" value="${esc(s.data)}" data-sf="data" data-rerender="1"></label>
+ ${extra}${modoHtml(s.modo)}${(()=>{const ag=rotas.find(r=>r.status==='agendada'&&r.empresaId===s.empresaId&&r.data===s.data);return ag?`<div class="banner a">Há um bloco agendado para ${s.data===hoje()?'hoje':esc(dataBR(s.data).slice(0,5))}${ag.bloco?': '+esc(ag.bloco.inicio+'–'+ag.bloco.fim)+' · '+brl(dec(ag.bloco.valor)):''}.${s.data<=hoje()?` <button class="link" data-act="agStart" data-id="${esc(ag.id)}">Usar agendamento</button>`:''}</div>`:''})()}<div id="sErr" class="err"></div>
+ ${s.data<hoje()?`<div class="banner g">Rota de outro dia: você preenche tudo de uma vez, com os horários que anotou.</div>`:''}
+ ${s.data>hoje()?`<div class="banner g">Rota para um dia futuro: fica agendada e aparece no Início. No dia, é só tocar em Começar.</div>`:''}
+ <button class="btn" data-act="iniciar">${s.data<hoje()?'Preencher rota já feita':s.data>hoje()?'Agendar':'Começar rota'}</button>
+ ${startForm&&startForm.passada?`<button class="link" data-act="cancelPass" style="align-self:center">Cancelar</button>`:''}</div>${agendHtml(rotas.find(r=>r.status==='aberta'))}<p class="small">Blocos agendados não entram nos cálculos até a rota ser registrada.</p>`}
+function modoHtml(sel){const m=sel==='simples'?'simples':'detalhado';return`<div class="col" style="gap:6px"><div class="small">Como registrar</div><div class="chips sm"><button class="chip ${m==='detalhado'?'on':''}" data-act="modoRota" data-v="detalhado">Detalhado</button><button class="chip ${m==='simples'?'on':''}" data-act="modoRota" data-v="simples">Simplificado</button></div><div class="small">${m==='simples'?'3 etapas: saída de casa, pacotes (carregados e devolvidos) e chegada em casa.':'Todas as etapas: casa, base, carregado, última entrega e retorno.'}</div></div>`}
+function regOrdem(empId,lista){const n={},u={};rotas.forEach(r=>{if(r.empresaId!==empId)return;const g=(r.etapas?.carregado?.regiao||'').trim().toLowerCase();if(!g)return;n[g]=(n[g]||0)+1;if(!u[g]||r.data>u[g])u[g]=r.data});
+ return[...lista].sort((a,b)=>{const x=a.toLowerCase(),y=b.toLowerCase();return(n[y]||0)-(n[x]||0)||String(u[y]||'').localeCompare(String(u[x]||''))||a.localeCompare(b)})}
+function chipsSm(lista,sel,act,field,showInput,ph,kind,lab){const MAX=act==='regPick'?6:8;const exp=chipExp[act];let vis=exp?lista:lista.slice(0,MAX);if(!exp&&sel&&lista.includes(sel)&&!vis.includes(sel))vis=[...vis.slice(0,MAX-1),sel];
+ const inp=showInput&&ph?(kind==='sf'?`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-sf="${field}" style="height:40px">`:`<input value="${lista.includes(sel)?'':esc(sel)}" placeholder="${esc(ph)}" data-ef="carregado.regiao" data-live="1" style="height:40px" autocomplete="off">`):'';
+ return`<div class="chips sm">${vis.map(x=>`<button class="chip ${x===sel?'on':''}" data-act="${act}" data-v="${esc(x)}">${esc(lab?lab(x):x)}</button>`).join('')}${lista.length>MAX?(exp?`<button class="chip add" data-act="chipMais" data-v="${act}">Mostrar menos</button>`:`<button class="chip add" data-act="chipMais" data-v="${act}">+${lista.length-vis.length} mais</button>`):''}${lista.length?`<button class="chip add" data-act="chipNovo" data-v="${act}">+ ${act==='sHor'?'Outro horário':'Nova'}</button>`:''}</div>${inp}`}
+let chipExp={};
+function horaHtml(k,e,pass){if(pass||e.horaEdit)return`<label class="f"><span class="row" style="min-height:22px">Hora</span><input type="time" value="${esc(e.hora??'')}" data-ef="${k}.hora"></label>`;
+ return`<div class="f" style="font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:4px"><span class="row" style="min-height:22px">Hora</span><button type="button" class="btn2" data-act="horaEdit" data-k="${k}" aria-label="Mudar a hora" style="height:44px;width:100%;text-align:left;display:flex;align-items:center;gap:6px"><b style="color:var(--ink);flex:1">${e.hora&&(e.ok||e.horaEdit)?esc(e.hora):'Agora'}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--mute)"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`}
+function stepHtml(k,label,i){const e=cur.etapas[k]=cur.etapas[k]||{};const first=ET(cur).findIndex(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);const pass=!!cur.passada;const isCur=pass||edit===k||(edit==null&&i===first);
+ const st=e.ok?'ok':isCur?'cur':'off';
+ let resumo=[];if(e.hora)resumo.push(e.hora);if(e.km)resumo.push('km '+e.km);if(k==='carregado'){if(e.pacotes)resumo.push(e.pacotes+' pct.');if(e.regiao)resumo.push(e.regiao)}if(k==='ultima'&&e.devolvidos)resumo.push(e.devolvidos+' dev.');if(k==='pacotes'){resumo=[];if(e.carregados)resumo.push(e.carregados+' carreg.');resumo.push((e.devolvidos||0)+' dev.')}if(k==='base'&&isFinite(numKm(e.km)-numKm(cur.etapas.casa?.km)))resumo.push('ida: '+(numKm(e.km)-numKm(cur.etapas.casa?.km))+' km');
+ if(!isCur)return`<div class="step"><div class="dot ${st}">${e.ok?'✓':i+1}</div><div style="flex:1"><div style="font-weight:600;font-size:14px;${e.ok?'':'color:var(--mute)'}">${label}</div><div class="small">${e.ok?esc(resumo.join(' · ')):(e.pulado?'Para preencher depois':'Pendente')}</div></div>${(e.ok||e.pulado||i<first)&&!travada(cur)?`<button class="link" data-act="corrigir" data-k="${k}">${e.ok?'Corrigir':'Preencher'}</button>`:''}</div>`;
+ const emp=getEmp(cur.empresaId)||{};const f=(fk,lab,ph,ex='')=>`<label class="f">${lab}<input ${ex} value="${esc(e[fk]??'')}" placeholder="${esc(ph||'')}" data-ef="${k}.${fk}"></label>`;
+ let body=`<div class="grid2">${f('km','<span class="row" style="gap:6px">Km no painel '+info('km','km')+'</span>','87.579','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('km')}`;
+ if(k==='carregado'){
+  const pk=cur.modoPacotes!=='entregues'?`<label class="f"><span class="row" style="gap:6px">Pct. carreg. ${info('pctc','Pct. carreg.')}</span><input inputmode="numeric" value="${esc(e.pacotes??'')}" data-ef="carregado.pacotes"></label>${tip('pctc')}`:'';
+  let reg;if(emp.regiaoTipo==='fixa'&&emp.regiaoFixa&&!cur.editRegiao){if(!e.regiao)e.regiao=emp.regiaoFixa;
+   reg=`<div class="f" style="font-size:12px;color:var(--mute)">Região<div class="row" style="height:44px;border-radius:10px;border:1px solid var(--g);background:var(--gbg);padding:0 10px;gap:6px"><span style="flex:1;color:var(--g2);font-weight:600">${esc(e.regiao)}</span><button class="link" data-act="regOk">${e.regiaoOk?'✓ Confirmada':'Confirmar'}</button><button class="link" style="color:var(--mute)" data-act="regEdit">Editar</button></div></div>`}
+  else{const lista=(emp.regioes||[]);const q=(e.regiao||'').trim().toLowerCase();const sug=lista.filter(x=>!q||x.toLowerCase().includes(q)).slice(0,6);const nova=q&&!lista.some(x=>x.toLowerCase()===q);
+   reg=`<div class="col" style="gap:6px"><div class="small">Região${lista.length>6?' · as mais usadas primeiro':''}</div>${chipsSm(regOrdem(cur.empresaId,lista),e.regiao||'','regPick','',cur._novaReg||!lista.length||(e.regiao&&!lista.includes(e.regiao)),'Nova região','ef')}<div id="regSug" class="small">${nova?`“${esc(e.regiao)}” será adicionada às regiões da empresa`:''}</div></div>`}
+  const kb=cur.etapas.base?.km;const kmLine=cur.kmCarrEdit?f('km','Km no painel','','inputmode="numeric"'):`<div class="row small" style="min-height:32px">Km: ${kb?'igual ao da base ('+esc(kb)+')':'o mesmo da chegada na base'}<button class="link" data-act="kmCarrEdit">Mudar</button></div>`;
+  body=`<div class="grid2">${f('pacotes','<span class="row" style="gap:6px">Pct. carreg. '+info('pctc','Pct. carreg.')+'</span>','','inputmode="numeric"')}${horaHtml(k,e,pass)}</div>${tip('pctc')}${cur.modoPacotes==='entregues'?'':''}${kmLine}${reg}`;if(cur.modoPacotes==='entregues')body=body.replace(/<label class="f"><span class="row" style="gap:6px">Pct\. carreg\.[\s\S]*?<\/label>/,'<span></span>')}
+ if(k==='pacotes'){body=`<div class="grid2"><label class="f"><span class="row" style="gap:6px">Pct. carreg. ${info('pctc','Pct. carreg.')}</span><input inputmode="numeric" value="${esc(e.carregados??'')}" data-ef="pacotes.carregados" data-live="1"></label><label class="f"><span class="row" style="gap:6px">Pct. dev. ${info('pctd','Pct. dev.')}</span><input inputmode="numeric" value="${esc(e.devolvidos??'')}" placeholder="0" data-ef="pacotes.devolvidos" data-live="1"></label></div><div id="entBar">${entBar()}</div>${cur.forma==='pacote'?`<div class="row small" style="gap:6px;color:#633806">Vai tentar entregar de novo em outro dia? ${info('tentativa','nova tentativa')}</div>`:''}`}
+ if(k==='retorno'&&cur.modo==='simples'){
+  if(cur.forma==='hora'){const t=durMin(cur.etapas.casa?.hora,e.hora);body+=horasDe(cur)>0?`<div class="small">Horas pagas: bloco de ${fmt1(horasDe(cur))}h.</div>`:`<div class="small">Horas pagas: da saída de casa até a chegada${isFinite(t)&&t>0?' ('+durTxt(t)+')':''}.</div>`}}
+ if(k==='ultima'){
+  if(cur.modoPacotes==='entregues')body+=`<label class="f">Pacotes entregues<input inputmode="numeric" value="${esc(cur.entregues??'')}" data-rf="entregues"></label>`;
+  else body+=`<label class="f"><span class="row" style="gap:6px">Pct. dev. ${info('pctd','Pct. dev.')}</span><input inputmode="numeric" value="${esc(e.devolvidos??'')}" data-ef="ultima.devolvidos" data-live="1"></label>${tip('pctd')}${cur.forma==='pacote'?`<div class="row small" style="gap:6px;color:#633806">Vai tentar entregar de novo em outro dia? ${info('tentativa','nova tentativa')}</div>`:''}<div id="entBar">${entBar()}</div>`}
+ return`<div class="step"><div class="dot cur">${i+1}</div><div class="col" style="flex:1">${'<div style="font-weight:600;font-size:15px">'+label+'</div>'}${body}${pass?'':`<div id="stErr" class="err"></div>
+ <div class="row" style="gap:8px"><button class="btn" data-act="registrar" data-k="${k}" style="height:36px;font-size:13px;flex:1;width:auto;padding:0 10px">${e.ok?'Salvar correção':'Registrar'}</button>${!e.ok&&!(cur.status==='rascunho'&&k==='casa')?`<button class="btn2" data-act="pular" data-k="${k}" style="min-height:36px;height:36px;font-size:13px;flex:1;padding:0 10px">Preencher depois</button>`:''}</div>`}</div></div>`}
+function entBar(){const c=calc(cur);if(!(c.carreg>0))return'';const p=Math.max(0,Math.min(1,c.pctEnt));
+ return`<div class="small" style="margin-bottom:4px">${c.entregues} entregues de ${c.carreg} · ${Math.round(p*100)}% de entrega</div><div class="bar"><div style="width:${(p*100).toFixed(1)}%;background:var(--g)"></div><div style="width:${((1-p)*100).toFixed(1)}%;background:var(--r)"></div></div>`}
+function vRotaAberta(){
+ const emp=getEmp(cur.empresaId);const c=calc(cur);const done=ET(cur).every(([k])=>cur.etapas[k]?.ok);
+ const sub=cur.forma==='bloco'?`Bloco ${esc((cur.bloco?.inicio||'')+'–'+(cur.bloco?.fim||''))} · ${esc(cur.bloco?.estacao||'')} · ${brl(dec(cur.bloco?.valor))}`:cur.forma==='pacote'?`Por pacote · ${brl(dec(cur.valorUnit))}`:horasDe(cur)>0?`${esc(cur.servico||'Rota')} · bloco ${fmt1(horasDe(cur))}h · ${brl(dec(cur.valorUnit))}/h`:`Por hora · ${brl(dec(cur.valorUnit))}`;
+ return (cur.status==='fechada'?header('Rota de '+esc(dataBR(cur.data)),'rotas'):`<div class="row" style="margin-bottom:4px"><button class="btn2" data-act="rotaHome" aria-label="Voltar para Rotas" style="width:44px;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="flex:1">${cur.passada?'Rota de '+esc(dataBR(cur.data)):'Rota de hoje'}</h1></div>`)+`<div id="savestate" style="min-height:18px">${cur.status==='rascunho'?'<span class="small">A rota começa quando você registrar o km de saída de casa.</span>':''}</div>${notice()}
+ <div class="card row"><div style="width:40px;height:40px;border-radius:10px;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">${esc((cur.empresaNome||'?').slice(0,2).toUpperCase())}</div><div style="flex:1"><div style="font-weight:600">${esc(cur.empresaNome)}</div><div class="small">${sub}</div></div><label class="f" style="width:150px">Data<input type="date" value="${esc(cur.data)}" data-rf="data" ${travada(cur)?'disabled':''}></label></div>
+ ${travada(cur)?`<div class="banner g" style="margin-top:10px">Rota paga: o ciclo fechou e o pagamento foi recebido, então ela não pode mais ser alterada nem excluída.${pagMap()[cur.id]&&pagMap()[cur.id].pagto.slice(0,7)===hoje().slice(0,7)?' Se marcou como pago por engano, toque em “Desfazer” em Pagamentos (só vale para pagamentos deste mês).':''}</div>`:''}
+ ${cur.status!=='fechada'&&!['base','carregado','ultima','retorno','pacotes'].some(x=>cur.etapas[x]?.ok)?`<div class="card">${modoHtml(cur.modo)}</div>`:''}${pzTopo()?pausaHtml():''}<div class="card" style="padding:2px 14px">${ET(cur).map(([k,l],i)=>stepHtml(k,l,i)).join('')}</div>${pzTopo()?'':pausaHtml()}
+ ${cur.passada?`<div id="passErr" class="err" style="margin-top:10px"></div><button class="btn" style="margin-top:10px" data-act="salvarPass">Salvar rota</button><div id="passRes">${resumoHtml(c).replace(/<button[\s\S]*?<\/button>/,'')}</div>`:(done||cur.status==='fechada')?resumoHtml(c):(()=>{const pend=ET(cur).filter(([x])=>cur.etapas[x]?.pulado&&!cur.etapas[x]?.ok);const resto=ET(cur).some(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);return pend.length&&!resto?`<div class="banner a" style="margin-top:12px">Falta completar: ${esc(pend.map(p=>p[1]).join(', '))}. Toque em “Preencher” na etapa para concluir a rota.</div>`:`<div class="row small" style="justify-content:center;gap:6px;margin-top:8px">Esqueceu algum momento? ${info('depois','preencher depois')}</div>`})()}
+ ${juntarHtml()}<div class="row" style="justify-content:center;margin-top:14px;gap:16px">${cur.status==='aberta'&&!cur.passada?`<button class="link" data-act="novaPass">Registrar rota de outro dia</button>`:''}${travada(cur)?'':`<button class="link" style="color:var(--r)" data-act="excluirRota">Excluir esta rota</button>`}</div>`}
+function pzTopo(){return !!pausaAberta(cur)||(!cur.passada&&cur.status==='aberta'&&pzEmRota()&&!travada(cur))}
+function pzEmRota(){return cur.modo==='simples'?(cur.etapas.casa?.ok&&!cur.etapas.retorno?.ok):(cur.etapas.carregado?.ok&&!cur.etapas.ultima?.ok)}
+function pausaHtml(){const ps=cur.pausas||[];const ed=!travada(cur);const live=!cur.passada&&cur.status==='aberta';const ab=pausaAberta(cur);
+ if(!ps.length&&!(live&&pzEmRota())&&!cur.passada&&!(pzForm&&pzForm.full))return'';
+ const inp=(f,lab,ph,t)=>`<label class="f">${lab}<input ${t==='time'?'type="time"':'inputmode="numeric"'} value="${esc(pzForm?.[f]??'')}" placeholder="${esc(ph||'')}" data-pz="${f}"></label>`;
+ const lista=ps.filter(p=>p.horaVolta).map((p,i)=>{const d=durMin(p.hora,p.horaVolta),k=numKm(p.kmVolta)-numKm(p.km);return`<div class="row small" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;color:var(--ink)">Pausa ${esc(p.hora)}–${esc(p.horaVolta)} · ${durTxt(d)}${k>0?' · '+k+' km pessoais':' · km entra na rota'}</span>${ed?`<button class="link" data-act="pzDel" data-i="${ps.indexOf(p)}" style="color:var(--r)">Remover</button>`:''}</div>`}).join('');
+ let corpo='';
+ if(ab&&ed){corpo=`<div class="banner a row" style="margin:0;gap:6px"><span style="flex:1">Rota pausada desde ${esc(ab.hora)} (km ${esc(ab.km)}).</span>${info('pausa','pausar rota')}</div><div class="grid2">${inp('kmVolta','Km ao retomar',ab.km)}${inp('horaVolta','Hora (vazio = agora)','','time')}</div><div id="pzErr" class="err"></div><button class="btn" data-act="pzRetomar">Retomar rota</button>`}
+ else if(pzForm&&ed){corpo=pzForm.full?`<div class="grid2">${inp('km','Km ao pausar','')}${inp('hora','Hora da pausa','','time')}</div><div class="grid2">${inp('kmVolta','Km ao retomar','')}${inp('horaVolta','Hora da volta','','time')}</div>`:`<div class="grid2">${inp('km','Km no painel','87.579')}${inp('hora','Hora','','time')}</div><div class="row small" style="gap:6px">Onde tocar faz diferença no km ${info('pausa','pausar rota')}</div>`;
+  corpo+=`<div id="pzErr" class="err"></div><div class="row" style="gap:8px"><button class="btn" data-act="pzSalvar" style="flex:1;width:auto">${pzForm.full?'Salvar pausa':'Pausar agora'}</button><button class="btn2" data-act="pzCancel" style="flex:1">Cancelar</button></div>`}
+ else if(ed&&live&&pzEmRota())corpo=`<div class="row" style="gap:8px"><button class="btn" data-act="pzNova" style="flex:1;width:auto;background:#FAEEDA;color:#633806;border:1.5px solid #EF9F27;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pausar rota</button>${info('pausa','pausar rota')}</div>`;
+ else if(ed&&(cur.passada||cur.status==='fechada'))corpo=`<button class="link" data-act="pzNova" data-full="1" style="align-self:flex-start;padding:0">+ Adicionar pausa</button>`;
+ if(!lista&&!corpo)return'';
+ return`<div class="card col" style="gap:8px">${lista?`<b style="font-size:14px">Pausas</b>${lista}`:''}${corpo}</div>`}
+function juntarCands(){if(!cur||cur.status!=='fechada'||cur.passada||travada(cur)||cur.forma==='bloco')return[];return rotas.filter(x=>x.id!==cur.id&&x.status==='fechada'&&x.data===cur.data&&x.empresaId===cur.empresaId&&!travada(x)&&(x.modo==='simples')===(cur.modo==='simples')&&(x.modoPacotes==='entregues')===(cur.modoPacotes==='entregues'))}
+const hIni0=r=>r.etapas?.casa?.hora||r.etapas?.base?.hora||'';
+function juntarRotas(a0,b0){const[A,B]=[a0,b0].sort((x,y)=>(x.data+hIni0(x)).localeCompare(y.data+hIni0(y)));const a=JSON.parse(JSON.stringify(A)),b=JSON.parse(JSON.stringify(B));const m=a;const simp=a.modo==='simples';
+ const ea=a.etapas||{},eb=b.etapas||{};const fimA=ea.retorno?.km?ea.retorno:ea.ultima||{};const iniB=eb.casa?.km?eb.casa:eb.base||{};
+ m.etapas=simp?{casa:ea.casa,pacotes:{...(ea.pacotes||{})},retorno:eb.retorno}:{casa:ea.casa,base:ea.base,carregado:{...(ea.carregado||{})},ultima:{...(eb.ultima||{})},retorno:eb.retorno};
+ const rb=eb.carregado?.regiao,ra=ea.carregado?.regiao;if(!simp&&rb&&ra&&rb.trim().toLowerCase()!==ra.trim().toLowerCase())m.etapas.carregado.regiao=ra+' / '+rb;else if(!simp&&rb&&!ra)m.etapas.carregado.regiao=rb;
+ if(!simp&&a.modoPacotes!=='entregues'){const sm=(x,y)=>{const u=num(x),v=num(y);return isFinite(u)||isFinite(v)?String((isFinite(u)?u:0)+(isFinite(v)?v:0)):''};const cp=sm(ea.carregado?.pacotes,eb.carregado?.pacotes);if(cp!=='')m.etapas.carregado.pacotes=cp;const dv=sm(ea.ultima?.devolvidos,eb.ultima?.devolvidos);if(dv!=='')m.etapas.ultima.devolvidos=dv}
+ if(simp){const sm=(x,y)=>{const u=num(x),v=num(y);return isFinite(u)||isFinite(v)?String((isFinite(u)?u:0)+(isFinite(v)?v:0)):''};const cp=sm(ea.pacotes?.carregados,eb.pacotes?.carregados),dv=sm(ea.pacotes?.devolvidos,eb.pacotes?.devolvidos);if(cp!==''){m.etapas.pacotes.carregados=cp;m.etapas.pacotes.ok=true}if(dv!=='')m.etapas.pacotes.devolvidos=dv}
+ if(simp||a.modoPacotes==='entregues'){const s=(num(a.entregues)||0)+(num(b.entregues)||0);if(isFinite(num(a.entregues))||isFinite(num(b.entregues)))m.entregues=String(s)}
+ m.pausas=[...(a.pausas||[]),{km:fimA.km||'',hora:fimA.hora||'',kmVolta:iniB.km||'',horaVolta:iniB.hora||''},...(b.pausas||[])];
+ const sumF=f=>{if((a[f]==null||a[f]==='')&&(b[f]==null||b[f]===''))return;const v=x=>x[f]!=null&&x[f]!==''?dec(x[f]):(f==='ganhoFixo'?calc(x).ganho:calc(x).aux);m[f]=String(Math.round(((v(A)||0)+(v(B)||0))*100)/100).replace('.',',')};sumF('ganhoFixo');sumF('auxFixo');
+ if(dec(a.horasBloco)>0&&dec(b.horasBloco)>0)m.horasBloco=String(dec(a.horasBloco)+dec(b.horasBloco)).replace('.',',');
+ return{m,apaga:b.id,outra:B}}
+function juntarHtml(){const cs=juntarCands();if(!cs.length)return'';
+ if(!jnOpen)return`<button class="btn2" data-act="jnAbrir" style="width:100%;margin-top:12px">Juntar com outra rota do mesmo dia</button>`;
+ const op=cs.map(x=>{const c=calc(x);const e=x.etapas||{};return`<button class="op ${jnSel===x.id?'on':''}" data-act="jnSel" data-v="${esc(x.id)}" style="display:flex;width:100%;text-align:left;gap:10px;align-items:center;border:${jnSel===x.id?'2px solid var(--g)':'1px solid var(--line2)'};background:${jnSel===x.id?'var(--gbg)':'none'};border-radius:10px;padding:10px;margin-bottom:6px;font:inherit;color:var(--ink);cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(hIni0(x)||'?')} às ${esc(e.retorno?.hora||e.ultima?.hora||'?')}</b><span class="small" style="display:block">${esc(e.carregado?.regiao||'')}${isFinite(c.carreg)?' · '+c.carreg+' pacotes':''}${isFinite(c.kmDia)?' · '+c.kmDia+' km':''}</span></span>${jnSel===x.id?'✓':''}</button>`}).join('');
+ let prev='';const o=cs.find(x=>x.id===jnSel);
+ if(o){const{m,outra}=juntarRotas(cur,o);const c=calc(m);const pz=m.pausas.filter(p=>p.horaVolta);
+  prev=`<div style="background:var(--soft);border-radius:10px;padding:10px" class="col"><div class="row" style="gap:6px"><b style="font-size:14px">Como vai ficar</b>${info('juntar','juntar rotas')}</div>
+  <div class="small">Começo: ${esc(hIni0(m))}${m.etapas.casa?.km?' · km '+esc(m.etapas.casa.km):''} · fim: ${esc(m.etapas.retorno?.hora||m.etapas.ultima?.hora||'—')}${m.etapas.retorno?.km?' · km '+esc(m.etapas.retorno.km):''}</div>
+  ${pz.map(p=>`<div class="small">Pausa ${esc(p.hora)}–${esc(p.horaVolta)} · ${durTxt(durMin(p.hora,p.horaVolta))}</div>`).join('')}
+  <div class="grid2 small">${isFinite(c.carreg)?`<span>Pacotes: <b style="color:var(--ink)">${c.carreg} carreg. · ${c.entregues} entregues</b></span>`:isFinite(c.entregues)?`<span>Entregues: <b style="color:var(--ink)">${c.entregues}</b></span>`:''}<span>Tempo: <b style="color:var(--ink)">${durTxt(c.tRota)} (sem a pausa)</b></span><span>Km do dia: <b style="color:var(--ink)">${isFinite(c.kmDia)?c.kmDia:'—'}</b></span><span>Lucro: <b style="color:var(--g2)">${brl(c.lucro)}</b></span></div>
+  <div class="small">A rota das ${esc(hIni0(outra)||'?')} será apagada.</div>
+  <button class="btn" data-act="jnOk">Juntar rotas</button></div>`}
+ return`<div class="card col" style="margin-top:12px;gap:8px"><b style="font-size:14px">Juntar com outra rota do mesmo dia</b>${op}${prev}<button class="link" data-act="jnFechar" style="align-self:center">Cancelar</button></div>`}
+function resumoHtml(c){return`<div class="card col"><h2 style="margin:0">Resultado do dia</h2>
+ <div class="row" style="align-items:baseline;gap:10px"><span class="num big" style="color:var(--g2)">${brl(c.lucro)}</span>${isFinite(c.margem)?`<span class="tag g" style="font-size:13px">${Math.round(c.margem*100)}% de margem</span>`:''}</div>
+ <div class="grid2 small"><span>Ganho: <b style="color:var(--ink)">${brl(c.ganho)}</b></span>${c.aux?`<span>Auxílio: <b style="color:var(--ink)">${brl(c.aux)}</b></span>`:''}<span>Combustível: <b style="color:var(--ink)">${brl(c.comb)}</b></span><span>Km do dia: <b style="color:var(--ink)">${isFinite(c.kmDia)?c.kmDia:'—'}</b></span>${isFinite(c.kmRota)?`<span>Km da rota: <b style="color:var(--ink)">${c.kmRota}</b></span>`:''}<span>${cur&&cur.modo==='simples'?'Tempo do dia':'Tempo da rota'}: <b style="color:var(--ink)">${durTxt(c.tRota)}</b></span>${isFinite(c.pctEnt)?`<span>Entrega: <b style="color:var(--ink)">${Math.round(c.pctEnt*100)}%</b></span>`:''}${c.pzN?`<span>Pausa${c.pzN>1?'s':''}: <b style="color:var(--ink)">${durTxt(c.pzMin)}${c.pzKm?' · '+c.pzKm+' km pessoais':''}</b></span>`:''}</div>
+ ${(()=>{const fu=fuelAt(cur.data);return`<div class="small">Combustível calculado com ${fmt1(fu.consumo)} km/l e ${brl(fu.preco)}/litro (${fu.fonte==='abast'?'dos seus abastecimentos':'valor de Ajustes, até você registrar abastecimentos'}).</div>`})()}
+ ${cur.status!=='fechada'?`<button class="btn" data-act="concluir">Concluir rota</button>`:''}</div>`}
+// ---------- HISTÓRICO
+let hPer='mes',hMais=false,hIni='',hFim='',hEmp='',hLim=50;
+function vRotas(){const all=rotas.filter(r=>r.status==='fechada');let a='0000-00-00',b='9999-12-31';if(hPer==='custom'){a=hIni||a;b=hFim||b}else if(hPer!=='tudo'){[a,b]=periodo(hPer)}
+ const fe=all.filter(r=>r.data>=a&&r.data<=b&&(!hEmp||r.empresaId===hEmp));const cs=fe.map(calc);const luc=cs.reduce((s,c)=>s+(isFinite(c.lucro)?c.lucro:0),0),rec=cs.reduce((s,c)=>s+(isFinite(c.receita)?c.receita:0),0);
+ const pers=[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']],mais=[['3m','3 meses'],['6m','6 meses'],['tudo','Tudo'],['custom','Escolher datas']];const emps=[...new Map(all.map(r=>[r.empresaId,r.empresaNome])).entries()];
+ return header('Histórico','inicio')+notice()+(empresas.length?`<button class="btn2" style="width:100%;margin-top:10px" data-act="novaPass">+ Registrar rota de outro dia</button>`:'')+
+ `<div class="chips sm" style="margin-top:10px">${pers.map(([k,l])=>`<button class="chip ${hPer===k?'on':''}" data-act="hPer" data-v="${k}">${l}</button>`).join('')}${maisHtml('h',mais,hPer,'hPer','')}</div>
+ ${hPer==='custom'?`<div class="grid2" style="margin-top:8px"><label class="f">De<input type="date" value="${esc(hIni)}" data-hf="hIni"></label><label class="f">Até<input type="date" value="${esc(hFim)}" data-hf="hFim"></label></div>`:''}
+ ${emps.length>1?`<div class="chips sm" style="margin-top:8px"><button class="chip ${!hEmp?'on':''}" data-act="hEmp" data-v="">Todas</button>${emps.map(([id,n])=>`<button class="chip ${hEmp===id?'on':''}" data-act="hEmp" data-v="${esc(id)}">${esc(n)}</button>`).join('')}</div>`:''}
+ <div class="small" style="margin-top:8px">${hPer==='tudo'?'Todas as datas':esc(dataBR(a==='0000-00-00'?'':a))+(b!=='9999-12-31'?' a '+esc(dataBR(b>hoje()&&hPer!=='custom'?hoje():b)):'')} · <b style="color:var(--ink)">${fe.length} rota${fe.length===1?'':'s'}</b> · lucro <b style="color:var(--g2)">${brl(luc)}</b> · ganho ${brl(rec)}</div>
+ <div class="card list" style="padding:2px 14px">${fe.length?fe.slice(0,hLim).map(itemRota).join('')+(fe.length>hLim?`<button class="btn2" data-act="hMaisRotas" style="width:100%;margin:10px 0">Mostrar mais (${fe.length-hLim})</button>`:''):`<p class="mute">Nenhuma rota neste período.</p>`}</div>`}
+// ---------- EMPRESAS
+function vEmpresas(){return`<div class="row"><a href="#inicio" class="btn2" aria-label="Voltar" style="width:44px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a><h1 style="flex:1" class="row">Empresas <span style="margin-left:6px">${info('empSalva','empresas')}</span></h1><a href="#empresa-nova" class="btn" style="width:auto;display:flex;align-items:center;text-decoration:none;height:44px">+ Nova</a></div>${notice()}
+ ${empresas.length?empresas.map(e=>{const inc=incompleto(e);const fr={pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[e.forma]||'';
+ let l2='';if(e.forma==='bloco')l2=(e.estacoes||[]).length?'Estações: '+e.estacoes.join(', '):'';else l2=[isFinite(dec(e.valorSemana))?brl(dec(e.valorSemana)):'',isFinite(dec(e.valorDomingo))?brl(dec(e.valorDomingo))+' dom.':''].filter(Boolean).join(' / ');
+ return`<div class="card row" style="align-items:flex-start;${inc.length?'border-color:var(--a)':''}"><div style="width:40px;height:40px;border-radius:10px;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none">${esc(e.nome.slice(0,2).toUpperCase())}</div>
+ <div style="flex:1" class="col" ><div class="row" style="gap:8px"><b>${esc(e.nome)}</b>${inc.length?'<span class="tag a">incompleto</span>':''}</div><div class="small" style="margin-top:-8px">${esc(fr)}${l2?' · '+esc(l2):''}</div>
+ <div class="small" style="margin-top:-8px">${e.regiaoTipo==='fixa'?'Região fixa: '+esc(e.regiaoFixa||'—'):'Região aleatória · '+(e.regioes||[]).length+' salvas'}</div>${inc.length?`<div class="small" style="color:var(--a);margin-top:-8px">Falta: ${esc(inc.join(', '))}</div>`:''}</div>
+ <a href="#empresa-${esc(e.id)}" class="btn2" aria-label="Editar ${esc(e.nome)}" style="width:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></a></div>`}).join(''):`<div class="card"><p style="margin:0">Cadastre a primeira empresa: só o nome e a forma de pagamento são obrigatórios.</p></div>`}`}
+let E=null,calMes=null,calSel=new Set();
+function vEmpresa(){
+ if(!E)return header('Empresa','empresas')+'<p class="mute">Empresa não encontrada.</p>';
+ const fi=(k,lab,ex='')=>`<label class="f">${lab}<input ${ex} value="${esc(E[k]??'')}" data-xf="${k}"></label>`;
+ const forma=(v,l)=>`<button class="chip ${E.forma===v?'on':''}" data-act="xset" data-k="forma" data-v="${v}">${l}</button>`;
+ const tg=(k,on)=>`<button type="button" role="switch" aria-checked="${on}" data-act="xtoggle" data-k="${k}" style="width:50px;height:30px;border-radius:15px;border:none;background:${on?'var(--g)':'var(--line2)'};display:flex;align-items:center;justify-content:${on?'flex-end':'flex-start'};padding:3px;flex:none"><span style="width:24px;height:24px;border-radius:12px;background:#fff"></span></button>`;
+ if(E._novo&&E._passo&&E._passo!=='form')return header('Nova empresa','empresas')+notice()+guiaHtml();
+ return header(E._novo?'Nova empresa':'Editar empresa','empresas')+notice()+(E._novo&&E._prev?`<button class="link" data-act="guiaVoltaForm" style="padding:0;margin-top:8px">‹ Voltar ${E._prev==='cnpj'?'para o CNPJ':'para a busca'}</button>`:'')+`
+ ${E._colar?`<div class="card col" id="colarBox" style="background:var(--soft)"><div class="row"><b style="flex:1;font-size:14px">Preencher com a mensagem da transportadora</b>${info('colar','colar mensagem')}</div>${tip('colar')}
+ <textarea id="colarTxt" placeholder="Cole aqui a mensagem com valores, ciclo de pagamento e nota fiscal"></textarea>
+ <button class="btn2" data-act="colar" id="colarBtn">Preencher automaticamente</button><div id="colarMsg" class="small"></div><button class="link" data-act="xtoggle" data-k="_colar" style="align-self:center">Fechar</button></div>`:``}
+ <div id="catBox">${catBoxHtml()}</div>${(cnpjAuto(),'')}<div class="card col">${fi('nome','Nome da empresa *','placeholder="JT Express" data-live="cat"')}
+ <div class="col" style="gap:6px"><div class="row" style="gap:6px;font-size:12px;color:var(--mute)">Forma de pagamento * ${info('forma','forma de pagamento')}</div>${tip('forma')}<div class="seg">${forma('pacote','Pacote')}${forma('hora','Hora')}${forma('bloco','Bloco')}</div></div>
+ ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="row small" style="gap:6px">Blocos de horas mais usados ${info('blocosH','blocos de horas')}</div>${chipList('horasBlocos','4','h',true)}</div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
+ <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Pagamento de feriados válidos ${info('fer','feriados')}</span>${tg('feriadosAtivo',!!E.feriadosAtivo)}</div>${tip('fer')}
+ ${E.feriadosAtivo?calHtml():''}
+ <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px">Auxílio combustível</span>${tg('auxAtivo',!!E.auxAtivo)}</div>
+ ${E.auxAtivo?`<div class="seg"><button class="chip ${E.auxTipo!=='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="fixo">Valor fixo</button><button class="chip ${E.auxTipo==='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="km">Por km</button></div>${fi('auxValor',E.auxTipo==='km'?'Valor por km (R$)':'Valor fixo por rota (R$)','inputmode="decimal"')}`:''}</div>
+ <div class="card col"><div class="row" style="gap:6px"><h2 style="margin:0;flex:1">Pagamento</h2>${info('pag','pagamento')}</div>${tip('pag')}
+ <div class="small">Como você recebe desta empresa?</div>
+ <div class="seg">${[['diario','Todo dia'],['semanal','Toda semana'],['quinzenal','A cada 15 dias'],['mensal','Todo mês']].map(([v,l])=>`<button class="chip ${E.ciclo===v?'on':''}" data-act="xset" data-k="ciclo" data-v="${v}" style="padding:0 4px;font-size:12px">${l}</button>`).join('')}</div>
+ ${E.ciclo==='semanal'?`<div class="small">Em que dia da semana o dinheiro cai?</div><div class="chips sm">${[['1','Seg'],['2','Ter'],['3','Qua'],['4','Qui'],['5','Sex']].map(([k,l])=>`<button class="chip ${String(E.diaSemana)===k?'on':''}" data-act="xDia" data-v="${k}">${l}</button>`).join('')}</div>`:''}
+ ${E.ciclo==='quinzenal'?`<div class="grid2"><label class="f">Rotas de 1 a 15: dia em que cai<input inputmode="numeric" value="${esc(E.q1Dia??'')}" placeholder="30" data-xf="q1Dia" data-live="dias"></label><label class="f">Rotas de 16 ao fim: dia em que cai<input inputmode="numeric" value="${esc(E.q2Dia??'')}" placeholder="15" data-xf="q2Dia" data-live="dias"></label></div>`:''}
+ ${E.ciclo==='mensal'?`<label class="f">Dia do mês seguinte em que cai<input inputmode="numeric" value="${esc(E.mesDia??'')}" placeholder="10" data-xf="mesDia" data-live="dias"></label>`:''}
+ ${E.ciclo?`<div class="tip" id="diasEx" style="margin-top:0">${esc(exPag())}</div>`:''}
+ <div class="row" style="gap:6px"><span class="small" style="flex:1">Exige nota fiscal para pagar?</span>${info('nfi','nota fiscal')}</div>${tip('nfi')}<div class="seg"><button class="chip ${E.nf===true?'on':''}" data-act="xset" data-k="nf" data-v="1">Sim</button><button class="chip ${E.nf===false?'on':''}" data-act="xset" data-k="nf" data-v="0">Não</button></div>
+ ${E.nf?`<label class="f">CNPJ da empresa<input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj"></label><div id="cnpjBox" class="col" style="gap:6px">${cnpjBoxHtml()}</div>`+fi('nfDias','Lembrar de enviar a nota quantos dias depois que o período fecha','inputmode="numeric" placeholder="1"'):''}</div>
+ <div class="card col"><h2 style="margin:0;gap:6px" class="row">Região ${info('regTipo','tipo de região')}</h2><div class="seg"><button class="chip ${E.regiaoTipo==='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="fixa">Fixa</button><button class="chip ${E.regiaoTipo!=='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="aleatoria">Aleatória</button></div>
+ ${E.regiaoTipo==='fixa'?fi('regiaoFixa','Sua região nesta empresa','placeholder="Samambaia"'):`<div class="small">Regiões salvas</div>${chipList('regioes','Nova região')}`}</div>
+ <div id="xErr" class="err" style="margin-top:10px"></div>
+ <button class="btn" style="margin-top:12px" data-act="salvarEmp">Salvar empresa</button>
+ <p class="small" style="text-align:center">* obrigatório. Mudanças de valor valem só para as próximas rotas.</p>
+ ${!E._novo?`<div class="row" style="justify-content:center"><button class="link" style="color:var(--r)" data-act="excluirEmp">Excluir empresa</button></div>`:''}`}
+function diasEx(){const n=parseInt(E.diasPagar,10);if(!isFinite(n))return'';const fim={diario:'hoje',semanal:'domingo (fim da semana)',quinzenal:'dia 15',mensal:'dia 30'}[E.ciclo]||'último dia do ciclo';
+ if(E.ciclo==='quinzenal')return'Exemplo: ciclo de 1 a 15 → pagamento no dia '+(15+n)+'.';if(E.ciclo==='diario')return'Exemplo: trabalhou hoje → recebe em '+n+' dia'+(n===1?'':'s')+'.';return'Exemplo: ciclo fecha '+fim+' → pagamento '+n+' dia'+(n===1?'':'s')+' depois.'}
+function chipList(k,ph,suf,im){const arr=E[k]||[];let it=arr.map((x,i)=>[x,i]);let mais='';if(k==='regioes'&&arr.length>8){const ord=regOrdem(E.id,arr);it=ord.map(x=>[x,arr.indexOf(x)]);if(!chipExp.empReg){it=it.slice(0,8);mais=`<button class="chip add" data-act="chipMais" data-v="empReg">Ver todas (${arr.length})</button>`}else mais=`<button class="chip add" data-act="chipMais" data-v="empReg">Mostrar menos</button>`}
+ return`${k==='regioes'&&arr.length>8?'<div class="small">As mais usadas primeiro</div>':''}<div class="chips">${it.map(([x,i])=>`<button class="chip" data-act="xrm" data-k="${k}" data-i="${i}" aria-label="Remover ${esc(x)}">${esc(x)}${suf||''} ✕</button>`).join('')}${mais}</div><div class="row"><input id="add-${k}" placeholder="${esc(ph)}" ${im?'inputmode="decimal"':''}><button class="btn2" data-act="xadd" data-k="${k}">Adicionar</button></div>`}
+function calHtml(){const d=calMes||(calMes=new Date(new Date().getFullYear(),new Date().getMonth(),1));const y=d.getFullYear(),m=d.getMonth();const n=new Date(y,m+1,0).getDate(),off=new Date(y,m,1).getDay();
+ const fer=new Map((E.feriados||[]).map(f=>[f.data,f.valor]));const key=dd=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+ let cells='';for(let i=0;i<off;i++)cells+='<span></span>';for(let dd=1;dd<=n;dd++){const k=key(dd);const on=calSel.has(k)||fer.has(k);cells+=`<button class="${on?'on':''}" data-act="calDia" data-d="${k}" aria-pressed="${on}" ${fer.has(k)&&!calSel.has(k)?'style="opacity:.75"':''}>${dd}</button>`}
+ const lista=[...(E.feriados||[])].sort((a,b)=>a.data<b.data?-1:1);
+ return`<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px" class="col"><div class="row"><button class="btn2" data-act="calNav" data-v="-1" aria-label="Mês anterior" style="width:40px">‹</button><b style="flex:1;text-align:center;font-size:14px;text-transform:capitalize">${d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</b><button class="btn2" data-act="calNav" data-v="1" aria-label="Próximo mês" style="width:40px">›</button></div>
+ <div class="cal">${['D','S','T','Q','Q','S','S'].map(x=>`<span class="h">${x}</span>`).join('')}${cells}</div>
+ ${calSel.size?`<div class="row" style="background:var(--gbg);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:13px;color:var(--g2)">${calSel.size} data${calSel.size>1?'s':''} · valor ${E.forma==='hora'?'da hora':E.forma==='bloco'?'(bloco: só referência)':'por pacote'}</span><input id="calVal" inputmode="decimal" value="${esc(E.valorDomingo||'')}" style="width:80px;height:38px"><button class="btn2" data-act="calAplicar" style="background:var(--g);color:#fff;border:0">Aplicar</button></div>`:'<div class="small">Toque nos feriados válidos (pode marcar vários). Toque de novo para desmarcar.</div>'}
+ ${lista.length?`<div class="chips">${lista.map(f=>`<button class="chip" data-act="ferRm" data-d="${esc(f.data)}" aria-label="Remover feriado ${esc(dataBR(f.data))}">${esc(dataBR(f.data).slice(0,5))} · ${brl(dec(f.valor))} ✕</button>`).join('')}</div>`:''}</div>`}
+// ---------- AJUSTES
+let impData=null,impBusy=false,impDone=0;
+if(false)fetch('import.json').then(r=>r.ok?r.json():null).then(d=>{impData=d;if(view==='ajustes')render()}).catch(()=>{});
+function impFalta(){if(!impData)return 0;const ids=new Set(rotas.map(r=>r.id)),ia=new Set(abast.map(a=>a.id)),ie=new Set(empresas.map(e=>e.id));return impData.rotas.filter(r=>!ids.has(r.id)).length+impData.abast.filter(a=>!ia.has(a.id)).length+impData.empresas.filter(e=>!ie.has(e.id)).length}
+function impTxt(){if(!impData)return'Nenhum histórico para importar.';if(impBusy)return'Importando… '+impDone+' registros salvos.';const f=impFalta();return f?'Rotas da FiveStar, Amazon Flex e D&N e abastecimentos de abr a nov/2026 tirados da sua planilha. Os dias que já estão no app não são duplicados.':'Histórico da planilha já importado: '+impData.rotas.length+' rotas e '+impData.abast.length+' abastecimentos.'}
+async function importar(){if(!base||impBusy||!impData)return;impBusy=true;impDone=0;render();
+ const ie=new Set(empresas.map(e=>e.id)),ids=new Set(rotas.map(r=>r.id)),ia=new Set(abast.map(a=>a.id));
+ const jobs=[...impData.empresas.filter(e=>!ie.has(e.id)).map(e=>[empRef(e.id),e]),...impData.rotas.filter(r=>!ids.has(r.id)).map(r=>[rotaRef(r.id),r]),...impData.abast.filter(a=>!ia.has(a.id)).map(a=>[base.collection('abast').doc(a.id),a])];
+ let erro=false;for(const[ref,dt] of jobs){try{await ref.set(dt);impDone++;const col=ref.path.split('/app/')[1].split('/')[0];const arr=col==='rotas'?rotas:col==='abast'?abast:empresas;if(!arr.some(x=>x.id===dt.id))arr.push(dt);if(impDone%10===0){const m=$('#impMsg');if(m)m.textContent='Importando… '+impDone+' de '+jobs.length}}catch(e){erro=true;break}}
+ const amz=empresas.find(e=>e.nome==='Amazon Flex');if(amz&&impData.amz&&!erro){const e2=JSON.parse(JSON.stringify(amz));e2.regioes=[...new Set([...(e2.regioes||[]),...(impData.amz.regA||[])])];e2.estacoes=[...new Set([...(e2.estacoes||[]),...(impData.amz.estA||[])])];await saveEmp(e2)}
+ impBusy=false;render();const m=$('#impMsg');if(m)m.textContent=erro?'A importação parou no meio ('+impDone+' salvos). Toque de novo para continuar.':'Pronto: '+impDone+' registros importados.'}
+function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>Meta de lucro</b>
+ <div class="seg">${[['dia','Por dia'],['semana','Por semana'],['mes','Por mês']].map(([k,l])=>`<button class="chip ${(cfg.metaPer||'mes')===k?'on':''}" data-act="metaPer" data-v="${k}">${l}</button>`).join('')}</div>
+ <label class="f"><span class="row" style="gap:6px">Meta (R$) ${info('meta','meta de lucro')}</span><input inputmode="decimal" id="cfgMeta" value="${esc(cfg.meta||'')}" placeholder="4.000"></label>
+ <button class="btn" data-act="salvarMeta">Salvar meta</button><div id="metaMsg" class="saved"></div></div>
+ <div class="card col"><div class="row" style="gap:6px"><b style="flex:1">Combustível</b>${info('cons','consumo')}</div>${tip('cons')}
+ <div class="grid2"><label class="f">Consumo médio (km/l)<input inputmode="decimal" id="cfgCons" value="${esc(cfg.consumo)}"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" id="cfgPreco" value="${esc(cfg.preco)}"></label></div>
+ <div class="small">Custo por km: ${brl(dec(cfg.preco)/dec(cfg.consumo))}. Usado só enquanto não houver abastecimentos registrados na aba Combustível.</div>
+ <button class="btn" data-act="salvarCfg">Salvar</button><div id="cfgMsg" class="saved"></div></div>
+ <div class="card col" id="impBox"><div class="row" style="gap:6px"><b>Cópia completa (backup)</b>${info('backup','cópia completa')}</div>
+ <div class="row" style="gap:8px"><button class="btn2" data-act="baixarJson" style="flex:1">Baixar cópia</button><label class="btn2" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurar<input type="file" id="restFile" accept=".json,application/json" style="display:none"></label></div><div class="small" id="impMsg">${esc(restNote)}</div></div>
+ <div class="card col"><div class="row" style="gap:6px"><b>Cópia de segurança</b>${info('csv','cópia em planilha')}</div><button class="btn2" data-act="exportar">Copiar rotas (CSV)</button><div id="expMsg" class="small"></div></div>
+ <div class="small" style="text-align:center;margin:8px 0">Para melhorar o app, ele registra quais telas e funções você usa (sem valores e sem dados das suas rotas).</div>
+ <div class="card col"><b>Entrar com a digital</b>${bioOk?(ls.get(bioKey())?`<div class="small">Ativada neste aparelho: ao abrir o app (ou voltar depois de 3 minutos fora), ele pede a digital.</div><button class="btn2" data-act="bioDesativar">Desativar neste aparelho</button>`:`<div class="small">Use a digital (ou o desbloqueio do celular) para abrir o app, sem digitar a senha. Vale só para este aparelho.</div><button class="btn2" data-act="bioAtivar">Ativar digital neste aparelho</button>`):`<div class="small">Este aparelho ou navegador não tem leitor de digital disponível.</div>`}<div class="small">${esc(bioNote)}</div></div>
+ <div class="card col"><b>Conta</b><div class="small">Conectado como ${esc(userEmail||'')}</div><button class="btn2" data-act="sair">Sair da conta</button></div>`}
+// ---------- ROUTING
+function route(){const h=(location.hash||'#inicio').slice(1);
+ if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(!window._catOk)loadCatalogo();if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,_passo:'nf',forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
+ else{view=['inicio','rota','rotas','empresas','ajustes','abastecimento','analises','pagamentos',...(window._admin?['admin']:[])].includes(h)?h:'inicio';if(view==='admin')admLoad();if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
+ openInfo.clear();menuOpen=false;maisOpen='';uso('telas',view);if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+// ---------- EVENTS
+let saveTimer=null;
+function saveRota0(r){const i=rotas.findIndex(x=>x.id===r.id);if(i>=0)rotas[i]=r;else rotas.unshift(r);if(base){r.atualizado=Date.now();write(rotaRef(r.id),r)}else ls.set('rota-'+r.id,r)}
+function saveRota(now){if(cur&&cur.status==='rascunho')return;ls.set('rota-'+cur.id,cur);{const c=JSON.parse(JSON.stringify(cur));delete c._ver;delete c.editRegiao;const i=rotas.findIndex(r=>r.id===c.id);if(i>=0)rotas[i]=c;else rotas.unshift(c)}clearTimeout(saveTimer);const go=()=>{if(!base)return;cur.atualizado=Date.now();write(rotaRef(cur.id),cur).then(ok=>{if(ok){savedAt=agora();paintSave()}})};if(now)go();else saveTimer=setTimeout(go,700)}
+function saveEmp(e){const c={...e};Object.keys(c).forEach(k=>{if(k[0]==='_')delete c[k]});return base?write(empRef(c.id),c):Promise.resolve(false)}
+document.addEventListener('input',ev=>{const t=ev.target;
+ if(t.dataset.sf!=null&&startForm){startForm[t.dataset.sf]=t.value;if(t.dataset.sf==='data'){render();return}
+  if(t.dataset.sf==='horSel'){if(t.value&&t.value!=='outro'){const[i,f]=t.value.split('-');startForm.inicio=i;startForm.fim=f}else if(t.value==='outro'){startForm.inicio='';startForm.fim=''}render();return}
+  if(t.dataset.sf==='horas'||t.dataset.sf==='valorUnit'){const emp=getEmp(startForm.empresaId);const h=dec(startForm.horas);let vu=valorDia(emp,startForm.data);if(!isFinite(vu))vu=dec(startForm.valorUnit);const a=$('#sHp'),b=$('#sVb');if(a)a.textContent=h>0?fmt1(h)+'h':'—';if(b)b.textContent=h>0&&vu>0?brl(h*vu):'—';return}
+  if(['inicio','fim','valor'].includes(t.dataset.sf)){const d=durMin(startForm.inicio,startForm.fim),vh=dec(startForm.valor)/(d/60);const a=$('#sDur'),b=$('#sVh');if(a)a.textContent=durTxt(d);if(b)b.textContent=isFinite(vh)&&vh>0?brl(vh):'—'}return}
+ if(t.dataset.ef&&cur){const[k,f]=t.dataset.ef.split('.');cur.etapas[k]=cur.etapas[k]||{};cur.etapas[k][f]=t.value;saveRota(false);
+  if(f==='devolvidos'||f==='pacotes'||f==='carregados'){const b=$('#entBar');if(b)b.innerHTML=entBar()}passRes();
+  if(f==='regiao'){const emp=getEmp(cur.empresaId)||{};const lista=emp.regioes||[];const q=t.value.trim().toLowerCase();const sug=lista.filter(x=>!q||x.toLowerCase().includes(q)).slice(0,6);const nova=q&&!lista.some(x=>x.toLowerCase()===q);const el=$('#regSug');if(el)el.textContent=nova?'“'+t.value+'” será adicionada às regiões da empresa':''}return}
+ if(t.dataset.pz){pzForm=pzForm||{full:false};pzForm[t.dataset.pz]=t.value;return}
+ if(t.dataset.rf&&cur){if(travada(cur))return;cur[t.dataset.rf]=t.value;saveRota(false);passRes();return}
+ if(t.dataset.pf){const[k,f]=t.dataset.pf.split('.');PS[k][f]=t.value;if(k==='pg')pgRecExp=false;render();return}
+ if(t.dataset.hf){if(t.dataset.hf==='hIni')hIni=t.value;else hFim=t.value;render();return}
+ if(t.dataset.af&&A){A[t.dataset.af]=t.value;const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
+ if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}if(t.dataset.live==='cnpj'){const m=cnpjMask(t.value);if(t.value!==m){t.value=m;try{t.setSelectionRange(m.length,m.length)}catch(e){}}E.cnpj=m;const d=soDig(m);if(d.length===14&&cnpjOk(d)&&cnpjInfo.d!==d)cnpjBuscar(d);else cnpjBoxUp()}if(t.dataset.live==='cat'){const x=$('#catBox');if(x)x.innerHTML=catBoxHtml()}return}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
+document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]')){const p=document.getElementById('infoPop');if(p)p.remove()}const b=ev.target.closest('[data-act],[data-info]');if(!b)return;
+ if(b.dataset.info){const k=b.dataset.info;const old=document.getElementById('infoPop');const same=old&&old.dataset.k===k;if(old)old.remove();if(same)return;
+  const r=b.getBoundingClientRect();const w=Math.min(280,window.innerWidth-24);const pop=document.createElement('div');pop.id='infoPop';pop.dataset.k=k;pop.setAttribute('role','tooltip');pop.textContent=INFO[k]||'';
+  let left=r.left+r.width/2-w/2;left=Math.max(12,Math.min(left,window.innerWidth-w-12));const ax=r.left+r.width/2-left;
+  pop.style.cssText=`position:absolute;z-index:60;width:${w}px;left:${left+window.scrollX}px;top:${r.bottom+window.scrollY+10}px;background:#1d2b24;color:#fff;font-size:13px;line-height:1.45;border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25)`;
+  const ar=document.createElement('span');ar.style.cssText=`position:absolute;top:-6px;left:${ax-6}px;width:12px;height:12px;background:#1d2b24;transform:rotate(45deg)`;pop.appendChild(ar);document.body.appendChild(pop);
+  if(pop.getBoundingClientRect().bottom>window.innerHeight-70){pop.style.top=(r.top+window.scrollY-pop.offsetHeight-10)+'px';ar.style.top='';ar.style.bottom='-6px'}return}
+ const a=b.dataset.act,v=b.dataset.v;
+ const S=startForm;
+ if(a==='modoRota'){const m=v==='simples'?'simples':'detalhado';cfg={...cfg,modoReg:m};ls.set('cfg',cfg);if(base)write(base,{...cfg,tipo:'config'});const naAb=view==='rota'&&!rotaHome&&cur&&!(startForm&&startForm.passada&&!cur.passada);if(naAb){cur.modo=m;edit=null;saveRota(false)}else if(startForm)startForm.modo=m;render();return}
+ if(a==='sEmp'){S.empresaId=v;S.estacao='';S.inicio='';S.fim='';render();return}
+ if(a==='sEst'){S.estacao=v;S._novaEst=false;render();return}
+ if(a==='chipMais'){chipExp[v]=!chipExp[v];render();return}
+ if(a==='chipNovo'){if(v==='sEst'){S._novaEst=true;S.estacao=''}else if(v==='sHor'){S._novoHor=true;S.inicio='';S.fim=''}else if(v==='regPick'){cur._novaReg=true;cur.etapas.carregado=cur.etapas.carregado||{};cur.etapas.carregado.regiao=''}render();return}
+ if(a==='sHor'){const[i,f]=v.split('-');S.inicio=i;S.fim=f;S._novoHor=false;render();return}
+ if(a==='sHoras'){S.horas=v;S._outraH=false;render();return}
+ if(a==='sHorasOutra'){S._outraH=true;S.horas='';render();return}
+ if(a==='sModo'){S.modoPacotes=v;render();return}
+ if(a==='iniciar'){const emp=getEmp(S.empresaId);const er=$('#sErr');if(S.data===hoje()&&rotas.some(r=>r.status==='aberta')){er.textContent='Já existe uma rota em andamento. Conclua ou exclua essa rota antes, ou escolha outra data.';return}rotaHome=false;if(!emp){er.textContent='Escolha a empresa.';return}
+  const r={id:uidGen(),data:S.data||hoje(),empresaId:emp.id,empresaNome:emp.nome,forma:emp.forma,status:'aberta',etapas:{},modo:S.modo==='simples'?'simples':'detalhado',modoPacotes:emp.forma==='pacote'?S.modoPacotes:'carregados',consumo:cfg.consumo,preco:cfg.preco,criado:Date.now(),
+   auxilio:emp.auxAtivo?{ativo:true,tipo:emp.auxTipo==='km'?'km':'fixo',valor:emp.auxValor}:{ativo:false}};
+  let empMud=false;const e2=JSON.parse(JSON.stringify(emp));
+  if(emp.forma==='bloco'){if(!S.estacao.trim()||!S.inicio||!S.fim||!isFinite(dec(S.valor))){er.textContent='Preencha estação, início, fim e valor da oferta.';return}
+   r.bloco={estacao:S.estacao.trim(),inicio:S.inicio,fim:S.fim,valor:S.valor};
+   if(!(e2.estacoes||[]).includes(r.bloco.estacao)){e2.estacoes=[...(e2.estacoes||[]),r.bloco.estacao];empMud=true}
+   const hk=S.inicio+'-'+S.fim;if(!(e2.horarios||[]).includes(hk)){e2.horarios=[...(e2.horarios||[]),hk];empMud=true}}
+  else{let vd=valorDia(emp,r.data);if(!isFinite(vd)){vd=dec(S.valorUnit);if(!isFinite(vd)){er.textContent='Informe o valor.';return}if(isDomingo(r.data))e2.valorDomingo=S.valorUnit;else e2.valorSemana=S.valorUnit;empMud=true}r.valorUnit=String(vd).replace('.',',');
+   if(emp.forma==='hora'&&S.horas){const h=dec(S.horas);if(!(h>0&&h<=24)){er.textContent='Informe as horas do bloco em número, ex.: 4.';return}r.horasBloco=String(h).replace('.',',');const hv=r.horasBloco;if(!(e2.horasBlocos||['6','4','3','2','1']).includes(hv)){e2.horasBlocos=[...(e2.horasBlocos&&e2.horasBlocos.length?e2.horasBlocos:['6','4','3','2','1']),hv];empMud=true}}}
+  if(empMud)saveEmp(e2);
+  if(r.data>hoje()){r.status='agendada';cur=null;startForm=null;saveRota0(r);location.hash='#inicio';render();return}
+  {const ag=rotas.find(x=>x.status==='agendada'&&x.empresaId===r.empresaId&&x.data===r.data);if(ag)r._substitui=ag.id}
+  if(r.data<hoje()){r.passada=true;r.status='rascunho'}else{r.status='rascunho';r.etapas={}}cur=r;startForm=null;edit=null;saveRota(true);render();window.scrollTo(0,0);return}
+ if(a==='novaPass'){cur=null;startForm={empresaId:empresas.length===1?empresas[0].id:'',data:'',estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',passada:true};location.hash='#rota';render();return}
+ if(a==='cancelPass'){startForm=null;location.hash='#rotas';return}
+ if(a==='salvarPass'){const er=$('#passErr');const e=cur.etapas;['casa','base','carregado','ultima','retorno'].forEach(k=>e[k]=e[k]||{});
+  if(cur.modo==='simples'){e.pacotes=e.pacotes||{};const fl=[];if(!isFinite(numKm(e.casa.km)))fl.push('km da saída de casa');if(!isFinite(numKm(e.retorno.km)))fl.push('km da chegada em casa');if(cur.forma==='pacote'&&!isFinite(num(e.pacotes.carregados)))fl.push('pacotes carregados');if(cur.forma==='hora'&&!(horasDe(cur)>0)&&(!e.casa.hora||!e.retorno.hora))fl.push('horários de saída e chegada');
+   if(fl.length){er.textContent='Falta: '+fl.join(', ')+'.';return}if(numKm(e.retorno.km)<numKm(e.casa.km)){er.textContent='O km da chegada está menor que o da saída. Confira.';return}
+   e.casa.ok=true;e.retorno.ok=true;if(isFinite(num(e.pacotes.carregados)))e.pacotes.ok=true;cur.status='fechada';delete cur.passada;saveRota(true);ls.rm('rota-'+cur.id);cur=null;location.hash='#rotas';return}
+  if(!e.carregado.km&&e.base.km)e.carregado.km=e.base.km;
+  const faltam=[];if(!isFinite(numKm(e.base.km)))faltam.push('km da base');if(!isFinite(numKm(e.ultima.km)))faltam.push('km da última entrega');if(cur.forma==='pacote'&&cur.modoPacotes!=='entregues'&&!isFinite(num(e.carregado.pacotes)))faltam.push('pacotes carregados');if(cur.forma==='pacote'&&cur.modoPacotes==='entregues'&&!isFinite(num(cur.entregues)))faltam.push('pacotes entregues');if(cur.forma==='hora'&&(!e.base.hora||!e.ultima.hora))faltam.push('horários da base e da última entrega');
+  if(faltam.length){er.textContent='Falta: '+faltam.join(', ')+'.';return}
+  const kms=ET(cur).map(([k])=>numKm(e[k].km)).filter(isFinite);if(kms.some((x,i)=>i&&x<kms[i-1])){er.textContent='Algum km está menor que o da etapa anterior. Confira.';return}
+  ET(cur).forEach(([k])=>{if(isFinite(numKm(e[k].km)))e[k].ok=true});regSalvar();cur.status='fechada';delete cur.passada;saveRota(true);ls.rm('rota-'+cur.id);cur=null;location.hash='#rotas';return}
+ if((a==='corrigir'||a==='excluirRota')&&travada(cur))return;
+ if(a==='corrigir'){edit=b.dataset.k;cur.etapas[edit]=cur.etapas[edit]||{};render();return}
+ if(a==='pular'){const k=b.dataset.k;cur.etapas[k]={...(cur.etapas[k]||{}),pulado:true};edit=null;const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}saveRota(true);render();return}
+ if(a==='horaEdit'){const e=cur.etapas[b.dataset.k]=cur.etapas[b.dataset.k]||{};e.horaEdit=true;if(!e.hora)e.hora=agora();render();const el=document.querySelector(`[data-ef="${b.dataset.k}.hora"]`);if(el)el.focus();return}
+ if(a==='kmCarrEdit'){cur.kmCarrEdit=true;const c=cur.etapas.carregado=cur.etapas.carregado||{};if(!c.km)c.km=cur.etapas.base?.km||'';render();return}
+ if(a==='regOk'){cur.etapas.carregado.regiaoOk=true;saveRota(true);render();return}
+ if(a==='regEdit'){cur.editRegiao=true;render();return}
+ if(a==='regPick'){cur._novaReg=false;cur.etapas.carregado=cur.etapas.carregado||{};cur.etapas.carregado.regiao=v;saveRota(true);render();return}
+ if(a==='registrar'){const k=b.dataset.k;const e=cur.etapas[k]=cur.etapas[k]||{};const er=$('#stErr');
+  if(pausaAberta(cur)&&(k==='ultima'||k==='retorno')){er.textContent='A rota está pausada. Toque em “Retomar rota” antes.';return}
+  if(k==='pacotes'){const c=num(e.carregados),d=num(e.devolvidos);if(!isFinite(c)){er.textContent='Informe os pacotes carregados.';return}if(isFinite(d)&&d>c){er.textContent='Os devolvidos são mais que os carregados. Confira.';return}
+   e.ok=true;delete e.pulado;edit=null;const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}saveRota(true);render();return}
+  if(k==='carregado'&&!cur.kmCarrEdit&&cur.etapas.base?.km)e.km=cur.etapas.base.km;
+  if(!e.km||!isFinite(numKm(e.km))){er.textContent=k==='carregado'?'Registre antes a chegada na base (o km é o mesmo).':'Informe o km do painel.';return}if(!e.horaEdit||!e.hora)e.hora=e.horaEdit&&e.hora?e.hora:(e.ok&&e.hora?e.hora:agora());delete e.horaEdit;
+  const prev=ET(cur).slice(0,ET(cur).findIndex(([x])=>x===k)).map(([x])=>numKm(cur.etapas[x]?.km)).filter(isFinite);if(prev.length&&numKm(e.km)<Math.max(...prev)){er.textContent='O km está menor que o de uma etapa anterior. Confira o número.';return}
+  if(k==='carregado'){if(cur.modoPacotes!=='entregues'&&!isFinite(num(e.pacotes))){er.textContent='Informe os pacotes carregados.';return}
+   const emp=getEmp(cur.empresaId);const rg=(e.regiao||'').trim();if(rg&&emp&&emp.regiaoTipo!=='fixa'&&!(emp.regioes||[]).some(x=>x.toLowerCase()===rg.toLowerCase())){const e2=JSON.parse(JSON.stringify(emp));e2.regioes=[...(e2.regioes||[]),rg];saveEmp(e2)}
+   if(rg&&emp&&emp.regiaoTipo==='fixa'&&!emp.regiaoFixa){const e2=JSON.parse(JSON.stringify(emp));e2.regiaoFixa=rg;saveEmp(e2)}}
+  e.ok=true;delete e.pulado;edit=null;cur.editRegiao=false;
+  if(cur.status==='rascunho'){cur.status='aberta';if(cur._substitui){const sid=cur._substitui;del(rotaRef(sid));rotas=rotas.filter(x=>x.id!==sid);delete cur._substitui}}
+  const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}
+  saveRota(true);render();return}
+ if(a==='guiaNf'){E.nf=v==='1';E._passo=E.nf?'cnpj':'lista';render();return}
+ if(a==='guiaVolta'){E._passo='nf';render();return}
+ if(a==='guiaZero'){E._prev='lista';E._passo='form';render();return}
+ if(a==='guiaVoltaForm'){const pv=E._prev||'nf';E={id:E.id,_novo:true,_passo:pv,forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[],nf:E.nf,cnpj:pv==='cnpj'?E.cnpj:'',nome:pv==='lista'?E.nome:''};render();window.scrollTo(0,0);return}
+ if(a==='guiaSemCnpj'){E.cnpj='';E._semCnpj=true;E._prev='cnpj';E._passo='form';render();return}
+ if(a==='guiaCont'){const d=soDig(E.cnpj);const cat=guiaCat(d);const i=cnpjInfo.d===d?cnpjInfo:{};if(cat){catCarregar(cat);E.nf=true}else if(i.st==='ok'&&!E.nome)E.nome=tCase(i.fant||i.razao);E.cnpj=cnpjFmt(d);E._prev='cnpj';E._passo='form';render();window.scrollTo(0,0);return}
+ if(a==='cnpjNome'){const i=cnpjInfo;if(E&&i.st==='ok'){E.nome=tCase(v==='f'?i.fant:i.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome;const c=$('#catBox');if(c)c.innerHTML=catBoxHtml()}return}
+ if(a==='admVagaSt'){const n=b.dataset.k,novo=v;const d=(window._vagaDocs||{})[n];if(!d||n==='1')return;const ir=()=>db.doc('vagas/'+n).update({status:novo}).then(()=>{d.status=novo;render()}).catch(()=>{ADM.err='Não consegui mudar a vaga. Confira se as regras novas do Firebase foram publicadas.';render()});
+  if(novo==='bloqueado')confirmar('Bloquear '+(d.email||'esta conta')+'? A pessoa perde o acesso ao app na hora, mas os dados dela ficam guardados.',ir,'Bloquear');else ir();return}
+ if(a==='admVagaDel'){const n=b.dataset.k;const d=(window._vagaDocs||{})[n];if(!d||n==='1')return;confirmar('Liberar a vaga '+n+' ('+(d.email||'sem e-mail')+')? A pessoa sai do app e a vaga fica livre para outra conta. Se ela entrar de novo, volta como “Aguardando aprovação”.',()=>{db.doc('vagas/'+n).delete().then(()=>{delete window._vagaDocs[n];render()}).catch(()=>{ADM.err='Não consegui liberar a vaga. Confira se as regras novas do Firebase foram publicadas.';render()})},'Liberar');return}
+ if(a==='admRecarregar'){ADM.stats=null;admLoad();render();return}
+ if(a==='admRem'){const c=catTodos.find(x=>x._id===v);if(!c)return;confirmar('Remover “'+c.nome+'” do catálogo? Ela some da lista de sugestões para todos e não volta sozinha.',()=>{db.collection('catalogo').doc(v).set({removido:true,removidoEm:Date.now()},{merge:true}).then(()=>{c.removido=true;catalogo=catTodos.filter(x=>!x.removido);render()}).catch(()=>{ADM.err='Não consegui remover. Confira se as regras novas do Firebase foram publicadas.';render()})},'Remover');return}
+ if(a==='admRest'){const c=catTodos.find(x=>x._id===v);if(!c)return;db.collection('catalogo').doc(v).set({removido:false},{merge:true}).then(()=>{c.removido=false;catalogo=catTodos.filter(x=>!x.removido);render()}).catch(()=>{});return}
+ if(a==='catUsar'){const c=catalogo.find(x=>normNome(x.nome)===v);if(c&&E){uso('catUsados',normNome(c.nome));catCarregar(c);E._prev=E._passo==='cnpj'?'cnpj':'lista';E._passo='form';render();window.scrollTo(0,0)}return}
+ if(a==='pzNova'){if(travada(cur))return;pzForm={km:'',hora:b.dataset.full?'':agora(),kmVolta:'',horaVolta:'',full:!!b.dataset.full};render();return}
+ if(a==='pzCancel'){pzForm=null;render();return}
+ if(a==='pzSalvar'){uso('acoes','pausa');if(travada(cur))return;const er=$('#pzErr');const f=pzForm;if(!isFinite(numKm(f.km))){er.textContent='Informe o km do painel.';return}if(!f.hora){er.textContent='Informe a hora.';return}
+  if(f.full){if(!isFinite(numKm(f.kmVolta))||!f.horaVolta){er.textContent='Informe o km e a hora da volta.';return}if(numKm(f.kmVolta)<numKm(f.km)){er.textContent='O km da volta está menor que o da pausa.';return}}
+  cur.pausas=[...(cur.pausas||[]),f.full?{km:f.km,hora:f.hora,kmVolta:f.kmVolta,horaVolta:f.horaVolta}:{km:f.km,hora:f.hora}];pzForm=null;saveRota(true);render();return}
+ if(a==='pzRetomar'){const ab=pausaAberta(cur);if(!ab||travada(cur))return;const er=$('#pzErr');const f=pzForm||{};const kv=f.kmVolta;const hv=f.horaVolta||agora();
+  if(!isFinite(numKm(kv))){er.textContent='Informe o km do painel ao retomar.';return}if(numKm(kv)<numKm(ab.km)){er.textContent='O km está menor que o da pausa ('+ab.km+'). Confira.';return}
+  ab.kmVolta=kv;ab.horaVolta=hv;pzForm=null;saveRota(true);render();return}
+ if(a==='pzDel'){if(travada(cur))return;const i=+b.dataset.i;confirmar('Remover esta pausa? O tempo e o km dela voltam a contar na rota.',()=>{cur.pausas.splice(i,1);saveRota(true);render()},'Remover');return}
+ if(a==='jnAbrir'){jnOpen=true;jnSel='';render();return}
+ if(a==='jnFechar'){jnOpen=false;jnSel='';render();return}
+ if(a==='jnSel'){jnSel=v;render();return}
+ if(a==='jnOk'){uso('acoes','juntar');const o=juntarCands().find(x=>x.id===jnSel);if(!o)return;const{m,apaga}=juntarRotas(cur,o);
+  confirmar('Juntar as duas rotas em uma só? A segunda rota será apagada.',()=>{const mid=m.id;if(apaga===cur.id){}cur=m;delete cur._ver;cur.status='fechada';saveRota(true);del(rotaRef(apaga));ls.rm('rota-'+apaga);rotas=rotas.filter(x=>x.id!==apaga);jnOpen=false;jnSel='';cur._ver=true;render()},'Juntar');return}
+ if(a==='concluir'){uso('acoes','rotaConcluida');setTimeout(catSync,800);cur.status='fechada';delete cur._agOrig;saveRota(true);ls.rm('rota-'+cur.id);location.hash='#inicio';cur=null;return}
+ if(a==='abrir'){const r=rotas.find(x=>x.id===b.dataset.id);pzForm=null;jnOpen=false;jnSel='';if(r){cur=JSON.parse(JSON.stringify(r));cur._ver=true;edit=null;view='rota';history.replaceState(null,'','#rota');render();window.scrollTo(0,0)}return}
+ if(a==='excluirRota'&&cur&&cur.status==='rascunho'){cur=null;rotaHome=true;render();return}
+ if(a==='excluirRota'){confirmar('Excluir esta rota? Isso não pode ser desfeito.',()=>{const id=cur.id;del(rotaRef(id));ls.rm('rota-'+id);rotas=rotas.filter(x=>x.id!==id);cur=null;location.hash='#inicio';render()});return}
+ // empresa
+ if(a==='xset'){E[b.dataset.k]=b.dataset.k==='nf'?v==='1':v;render();return}
+ if(a==='xtoggle'){E[b.dataset.k]=!E[b.dataset.k];render();return}
+ if(a==='xadd'){const k=b.dataset.k;const inp=$('#add-'+k);const val=inp.value.trim();if(!val)return;if(k==='horarios'&&!/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(val.replace(/[–\s]/g,m=>m==='–'?'-':''))){$('#xErr').textContent='Use o formato 19:00-22:30.';return}
+  if(k==='horasBlocos'){const h=dec(val.replace(/h/i,''));if(!(h>0&&h<=24)){$('#xErr').textContent='Informe as horas em número, ex.: 4.';return}const hv=String(h).replace('.',',');if(!(E[k]||[]).includes(hv))E[k]=[...(E[k]||[]),hv];render();return}
+  E[k]=[...(E[k]||[]),k==='horarios'?val.replace(/\s/g,'').replace('–','-'):val];render();return}
+ if(a==='xrm'){const k=b.dataset.k;E[k]=(E[k]||[]).filter((_,i)=>i!==+b.dataset.i);render();return}
+ if(a==='calNav'){calMes=new Date(calMes.getFullYear(),calMes.getMonth()+(+v),1);render();return}
+ if(a==='calDia'){const d=b.dataset.d;if((E.feriados||[]).some(f=>f.data===d)&&!calSel.has(d)){calSel.add(d)}else calSel.has(d)?calSel.delete(d):calSel.add(d);render();return}
+ if(a==='calAplicar'){const val=$('#calVal').value;if(!isFinite(dec(val))){return}const m=new Map((E.feriados||[]).map(f=>[f.data,f.valor]));calSel.forEach(d=>m.set(d,val));E.feriados=[...m].map(([data,valor])=>({data,valor}));calSel=new Set();render();return}
+ if(a==='ferRm'){E.feriados=(E.feriados||[]).filter(f=>f.data!==b.dataset.d);render();return}
+ if(a==='salvarEmp'){const er=$('#xErr');if(!(E.nome||'').trim()){er.textContent='Informe o nome da empresa.';return}if(!E.forma){er.textContent='Escolha a forma de pagamento.';return}
+  if(soDig(E.cnpj)&&!cnpjOk(E.cnpj)){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}if(E.cnpj){if(!cnpjOk(E.cnpj)&&!E.nf){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}E.cnpj=cnpjFmt(E.cnpj)}
+  E.nome=E.nome.trim();if(calSel.size){er.textContent='Você marcou datas no calendário: toque em Aplicar antes de salvar.';return}
+  const ok=await saveEmp(E);if(ok===false&&base){er.textContent='Não consegui salvar agora. Tente de novo.';return}setTimeout(catSync,300);
+  if(!base){er.textContent='Sem conexão com o banco de dados: não dá para salvar empresas agora.';return}
+  const i=empresas.findIndex(x=>x.id===E.id);const c={...E};delete c._novo;if(i>=0)empresas[i]=c;else empresas.push(c);E=null;location.hash='#empresas';return}
+ if(a==='excluirEmp'){confirmar('Excluir esta empresa? As rotas já registradas continuam no histórico.',()=>{del(empRef(E.id));empresas=empresas.filter(x=>x.id!==E.id);E=null;location.hash='#empresas'});return}
+ if(a==='colar')return colar();
+ if(a==='aTipo'){A.tipo=v;render();return}
+ if(a==='aCheio'){A.cheio=v==='1';render();return}
+ if(a==='aNovo'){A=null;render();return}
+ if(a==='aEdit'){const x=abast.find(y=>y.id===b.dataset.id);if(x){A={...x};render();window.scrollTo(0,0)}return}
+ if(a==='aSalvar'){uso('acoes','abastecimento');const er=$('#aErr');const p=dec(A.preco),v=dec(A.valor);let l=dec(A.litros);
+  if(!A.data){er.textContent='Informe a data.';return}if(!(p>0)){er.textContent='Informe o preço do litro.';return}if(!(l>0)&&!(v>0)){er.textContent='Informe o valor total ou os litros.';return}
+  if(!A.cheio&&!A.odo){er.textContent='No abastecimento parcial, informe o km do painel: é com ele que o app calcula o consumo.';return}
+  if(!(l>0))l=v/p;const rec={id:A.id||uidGen(),data:A.data,odo:A.odo||'',tipo:A.tipo||'gasolina',preco:A.preco,litros:fmt2(l),valor:v>0?A.valor:fmt2(l*p),cheio:!!A.cheio,trip:A.trip||'',criado:A.criado||Date.now()};
+  if(!base){er.textContent='Sem conexão com o banco de dados: tente de novo em instantes.';return}
+  const ok=await write(base.collection('abast').doc(rec.id),rec);if(ok===false){er.textContent='Não consegui salvar. Tente de novo.';return}
+  const i=abast.findIndex(y=>y.id===rec.id);if(i>=0)abast[i]=rec;else abast.push(rec);A=null;render();return}
+ if(a==='aDel'){const id=A.id;confirmar('Excluir este abastecimento?',()=>{del(base.collection('abast').doc(id));abast=abast.filter(x=>x.id!==id);A=null;render()});return}
+ if(a==='agStart'){const r=rotas.find(x=>x.id===b.dataset.id);if(!r)return;if(rotas.some(x=>x.status==='aberta')&&r.data>=hoje())return;rotaHome=false;cur=JSON.parse(JSON.stringify(r));if(!cur.modo)cur.modo=cfg.modoReg||'detalhado';cur._agOrig=JSON.parse(JSON.stringify(r));startForm=null;if(r.data<hoje()){cur.status='rascunho';cur.passada=true;cur.etapas={}}else{cur.status='rascunho';cur.data=hoje();cur.etapas={}}edit=null;saveRota(true);location.hash='#rota';render();return}
+ if(a==='rotaHome'){if(cur&&cur.status==='rascunho'){cur=null;rotaHome=true;render();window.scrollTo(0,0);return}if(cur&&cur._agOrig&&!ET(cur).some(([k])=>cur.etapas[k]?.ok)){const o=cur._agOrig;saveRota0(o);ls.rm('rota-'+o.id)}rotaHome=true;cur=null;render();window.scrollTo(0,0);return}
+ if(a==='rotaCont'){const r=rotas.find(x=>x.id===b.dataset.id);rotaHome=false;startForm=null;if(r){cur=JSON.parse(JSON.stringify(r));edit=null}render();return}
+ if(a==='agVoltar'){const algo=ET(cur).some(([k])=>cur.etapas[k]?.ok);const go=()=>{const o=cur._agOrig;cur=null;saveRota0(o);ls.rm('rota-'+o.id);render()};if(algo)confirmar('Voltar para os agendados? O que você já registrou nesta rota será apagado.',go,'Voltar');else go();return}
+ if(a==='agDel'){const id=b.dataset.id;confirmar('Excluir este agendamento?',()=>{del(rotaRef(id));rotas=rotas.filter(x=>x.id!==id);render()});return}
+ if(a==='pgOpen'){const id=b.dataset.id;pgOpen.has(id)?pgOpen.delete(id):pgOpen.add(id);render();return}
+ if(a==='pgEmp'){pgEmp=v;render();return}
+ if(a==='xUtil'){E.soUtil=E.soUtil===false;render();return}
+ if(a==='xDia'){E.diaSemana=v;render();return}
+
+ if(a==='histTog'){histOpen=!histOpen;render();return}
+ if(a==='anModo'){anModo=v;render();return}
+ if(a==='anMais'){anMais=!anMais;render();return}
+ if(a==='importar'){importar();return}
+ if(a==='baixarJson'){baixarJson();return}
+ if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
+ if(a==='login'||a==='cadastro'||a==='esqueci'){authAct(a);return}
+ if(a==='libRecheck'){location.reload();return}
+ if(a==='libSair'){firebase.auth().signOut().then(()=>location.reload());return}
+ if(a==='bioAtivar'){bioAtivar();return}
+ if(a==='bioDesativar'){ls.rm(bioKey());bioNote='Digital desativada neste aparelho.';render();return}
+ if(a==='bioUnlock'){bioUnlock();return}
+ if(a==='bioSenha'){ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload());return}
+ if(a==='jaConfirmei'||a==='reenviar'||a==='sairVerif'){verifAct(a);return}
+ if(a==='authModo'){authModo=b.dataset.v;authMsg='';render();return}
+ if(a==='hPer'){maisOpen='';hPer=v;hLim=50;render();return}
+ if(a==='hMais'){hMais=true;render();return}
+ if(a==='hEmp'){hEmp=v;hLim=50;render();return}
+ if(a==='hMaisRotas'){hLim+=50;render();return}
+ if(a==='abExp'){abExp=!abExp;render();return}
+ if(a==='nfTog'){nfOpen=!nfOpen;render();return}
+ if(a==='menu'){menuOpen=!menuOpen;render();return}
+ if(a==='swap'){swap=!swap;render();return}
+ if(a==='metaPer'){cfg={...cfg,metaPer:v};render();return}
+ if(a==='salvarMeta'){const m=$('#cfgMeta').value;if(m&&!(dec(m)>0)){$('#metaMsg').textContent='Use um número maior que zero.';return}cfg={...cfg,meta:m};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#metaMsg').textContent='Meta salva.';return}
+ if(a==='maisTog'){maisOpen=maisOpen===v?'':v;render();return}
+ if(a==='perSet'){maisOpen='';const o=PS[b.dataset.k];o.p=v;o.n=0;if(b.dataset.k==='pg')pgRecExp=false;render();return}
+ if(a==='perMais'){PS[b.dataset.k].mais=true;render();return}
+ if(a==='perNav'){const o=PS[b.dataset.k];o.n=Math.min(0,o.n+(+v));if(b.dataset.k==='pg')pgRecExp=false;render();return}
+ if(a==='pgRecExp'){pgRecExp=!pgRecExp;render();return}
+ if(a==='anOpen'){anOpen.has(v)?anOpen.delete(v):anOpen.add(v);render();return}
+ if(a==='pgNf'){setPag(b.dataset.id,{nfEnviada:true,nfData:hoje()});return}
+ if(a==='pgConf'){pgConf=pgConf===b.dataset.id?null:b.dataset.id;render();return}
+ if(a==='pgDesfaz'){const g=ciclosPag().find(x=>x.id===b.dataset.id);if(!g||g.pagto.slice(0,7)!==hoje().slice(0,7))return;confirmar('Desfazer este pagamento? Ele volta para “A receber” e as rotas dele podem ser alteradas de novo.',()=>setPag(b.dataset.id,{pago:false,nfEnviada:false,recebido:''}),'Desfazer');return}
+ if(a==='pgPago'){const inp=$('#pgVal');const val=pgConf===b.dataset.id&&inp?inp.value:'';pgConf=null;setPag(b.dataset.id,{pago:true,nfEnviada:true,pagoEm:hoje(),recebido:val});uso('acoes','pagamentoRecebido');setTimeout(catSync,800);return}
+ 
+ if(a==='salvarCfg'){const c=$('#cfgCons').value,p=$('#cfgPreco').value;if(!(dec(c)>0)||!(dec(p)>0)){$('#cfgMsg').textContent='Use números maiores que zero.';return}cfg={...cfg,consumo:c,preco:p};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#cfgMsg').textContent='Salvo.';return}
+ if(a==='exportar'){const lin=[['data','empresa','forma','regiao','km_dia','km_rota','tempo_rota','entregues','ganho','auxilio','combustivel','lucro','margem']];rotas.filter(r=>r.status==='fechada').forEach(r=>{const c=calc(r);lin.push([r.data,r.empresaNome,r.forma,r.etapas?.carregado?.regiao||'',c.kmDia,c.kmRota,durTxt(c.tRota),isFinite(c.entregues)?c.entregues:'',fmt2(c.ganho),fmt2(c.aux),fmt2(c.comb),fmt2(c.lucro),isFinite(c.margem)?Math.round(c.margem*100)+'%':''])});
+  const csv=lin.map(l=>l.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(';')).join('\n');try{await navigator.clipboard.writeText(csv);$('#expMsg').textContent='Copiado: '+(lin.length-1)+' rotas.'}catch(e){$('#expMsg').textContent='Não consegui copiar automaticamente neste aparelho.'}return}
+});
+function passRes(){const el=$('#passRes');if(el&&cur&&cur.passada)el.innerHTML=resumoHtml(calc(cur)).replace(/<button[\s\S]*?<\/button>/,'')}
+function regSalvar(){const emp=getEmp(cur.empresaId);const rg=(cur.etapas.carregado?.regiao||'').trim();if(!rg||!emp)return;const e2=JSON.parse(JSON.stringify(emp));
+ if(emp.regiaoTipo!=='fixa'&&!(emp.regioes||[]).some(x=>x.toLowerCase()===rg.toLowerCase())){e2.regioes=[...(e2.regioes||[]),rg];saveEmp(e2)}else if(emp.regiaoTipo==='fixa'&&!emp.regiaoFixa){e2.regiaoFixa=rg;saveEmp(e2)}}
+function confirmar(msg,ok,lbl){$('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="sheet col"><p style="margin:0">${esc(msg)}</p><div class="grid2"><button class="btn2" data-m="0">Cancelar</button><button class="btn" style="background:var(--r)" data-m="1">${esc(lbl||'Excluir')}</button></div></div></div>`;
+ $('#modal').onclick=e=>{const m=e.target.closest('[data-m]');if(!m&&e.target.classList.contains('modal')){$('#modal').innerHTML='';return}if(!m)return;$('#modal').innerHTML='';if(m.dataset.m==='1')ok()}}
+async function colar(){const t=$('#colarTxt').value.trim();const msg=$('#colarMsg');if(!t){msg.textContent='Cole a mensagem primeiro.';return}
+ if(!sample){msg.textContent='O preenchimento automático não está disponível aqui. Preencha os campos abaixo.';return}
+ const btn=$('#colarBtn');btn.disabled=true;msg.textContent='Lendo a mensagem…';
+ try{const r=await sample.json('Você extrai regras de pagamento de uma transportadora para um entregador no Brasil. Leia a mensagem e responda só com um objeto JSON com estas chaves (use null quando a mensagem não disser): '+
+  '{"nome":string|null,"forma":"pacote"|"hora"|"bloco"|null,"valorSemana":string|null (valor de segunda a sábado, ex. "2,60"),"valorDomingo":string|null,"feriadoPagaDomingo":boolean|null,"ciclo":"diario"|"semanal"|"quinzenal"|"mensal"|null,"diasPagar":number|null (dias após fechar o ciclo),"nf":boolean|null (exige nota fiscal),"auxTipo":"fixo"|"km"|null,"auxValor":string|null}.\n\nMensagem:\n'+t.slice(0,6000),{modelTier:'quick'});
+  const set=[];const put=(k,val)=>{if(val!=null&&val!==''){E[k]=val;set.push(k)}};
+  put('nome',r.nome&&!E.nome?r.nome:null);if(['pacote','hora','bloco'].includes(r.forma))put('forma',r.forma);put('valorSemana',r.valorSemana);put('valorDomingo',r.valorDomingo);
+  if(['diario','semanal','quinzenal','mensal'].includes(r.ciclo))put('ciclo',r.ciclo);if(isFinite(r.diasPagar))put('diasPagar',String(r.diasPagar));if(typeof r.nf==='boolean')put('nf',r.nf);
+  if(r.feriadoPagaDomingo===true)put('feriadosAtivo',true);if(r.auxTipo==='km'||r.auxTipo==='fixo'){put('auxAtivo',true);put('auxTipo',r.auxTipo);put('auxValor',r.auxValor)}
+  render();const m2=$('#colarMsg');if(m2)m2.textContent=set.length?'Preenchido: confira os campos abaixo antes de salvar.':'Não encontrei regras nessa mensagem.';if(r.feriadoPagaDomingo&&m2)m2.textContent+=' Marque no calendário quais feriados valem.'}
+ catch(e){msg.textContent=e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)?'Preenchimento automático indisponível. Preencha os campos abaixo.':e&&e.code==='rate_limited'?'Muitas tentativas. Tente de novo daqui a pouco.':'Não consegui ler a mensagem. Tente de novo ou preencha à mão.'}
+ finally{const b2=$('#colarBtn');if(b2)b2.disabled=false}}
+// ---------- BOOT
+const c0=ls.get('cfg');if(c0)cfg={...cfg,...c0};
+route();
+let restNote='',lockMsg='',hiddenAt=0,bioNote='';
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const rnd=()=>crypto.getRandomValues(new Uint8Array(32));
+const bioKey=()=>'bio-'+uid;
+try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
+function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
+function permRetry(){if(dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
+function vAguarda(){const T={esgotado:['Vagas preenchidas','O app está em teste com um número limitado de pessoas, e as vagas estão preenchidas no momento. Sua conta <b>'+esc(userEmail)+'</b> foi criada; fale com quem te passou o app.'],
+ pendente:['Aguardando aprovação','Sua conta <b>'+esc(userEmail)+'</b> foi criada e está esperando a liberação do administrador. Avise quem te passou o app e toque em “Verificar de novo” depois.'],
+ bloqueado:['Acesso suspenso','O acesso da conta <b>'+esc(userEmail)+'</b> foi suspenso pelo administrador. Fale com quem te passou o app.']}[libView]||['Vagas preenchidas',''];
+ return`<div class="col" style="gap:14px;padding-top:40px"><div style="font:600 24px 'Space Grotesk',sans-serif">${T[0]}</div>
+ <div class="card col"><div>${T[1]}</div>
+ <button class="btn" data-act="libRecheck">Verificar de novo</button></div>
+ <div class="col" style="align-items:center"><button class="link" data-act="libSair">Sair da conta</button></div></div>`}
+const vagaSt=d=>(d&&d.status)||'ativo';
+function guardaVagas(snaps,ids){window._vagas={};window._vagaDocs={};snaps.forEach((x,j)=>{if(x.exists){const d=x.data()||{};window._vagas[d.uid]=ids[j];window._vagaDocs[ids[j]]={...d,n:ids[j]}}})}
+async function checkLib(fs,u){const ids=['1','2','3','4','5','6','7','8','9','10'];
+ try{const snaps=await Promise.all(ids.map(i=>fs.doc('vagas/'+i).get()));guardaVagas(snaps,ids);
+  window._admin=!!(snaps[0].exists&&(snaps[0].data()||{}).uid===u.uid&&vagaSt(snaps[0].data())==='ativo');
+  const mine=snaps.find(x=>x.exists&&(x.data()||{}).uid===u.uid);
+  if(mine){const st=vagaSt(mine.data());window._vagaStatus=st;if(st==='ativo'){libView='';return true}libView=st==='bloqueado'?'bloqueado':'pendente';return false}
+  for(let j=0;j<ids.length;j++){if(snaps[j].exists)continue;const n=ids[j];
+   try{await fs.doc('vagas/'+n).set({uid:u.uid,em:firebase.firestore.FieldValue.serverTimestamp(),status:n==='1'?'ativo':'pendente',email:u.email||''});
+    if(n==='1'){window._vagaStatus='ativo';window._admin=true;libView='';return true}window._vagaStatus='pendente';libView='pendente';return false}
+   catch(e){if(e&&e.code!=='permission-denied'){window._vagaStatus='ativo';return true}}}
+  libView='esgotado';return false}catch(e){window._vagaStatus='ativo';return true}}
+function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
+ <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
+ <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>
+ <div class="small" role="status">${esc(lockMsg)}</div>
+ <button class="link" data-act="bioSenha">Entrar com e-mail e senha</button></div>`}
+async function bioAtivar(){try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Controle de Rotas'},user:{id:new TextEncoder().encode(uid),name:userEmail||'usuario',displayName:userEmail||'usuario'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+ ls.set(bioKey(),b64(c.rawId));bioNote='Digital ativada neste aparelho. Na próxima vez que abrir o app, ele vai pedir a digital.'}catch(e){bioNote=e&&e.name==='NotAllowedError'?'Cancelado.':'Não foi possível ativar neste aparelho.'}render()}
+async function bioUnlock(){const id=ls.get(bioKey());if(!id){lockView=false;render();return}
+ try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb64(id)}],userVerification:'required',timeout:60000}});lockView=false;lockMsg='';render()}
+ catch(e){lockMsg=e&&e.name==='NotAllowedError'?'Não reconhecido ou cancelado. Toque para tentar de novo.':'A digital não funcionou. Entre com e-mail e senha.';render()}}
+function bioLockIfNeeded(){if(uid&&ls.get(bioKey())&&bioOk!==null){lockView=true;render();setTimeout(bioUnlock,300)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>3*60*1000&&!authView){bioLockIfNeeded()}});
+const AUTH_ERR={'auth/invalid-email':'E-mail inválido.','auth/missing-password':'Digite a senha.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use "Entrar".','auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem internet. Conecte e tente de novo.'};
+function vVerif(){return`<div class="col" style="gap:14px;padding-top:24px"><div><div style="font:600 24px 'Space Grotesk',sans-serif">Confirme seu e-mail</div></div>
+ <div class="card col"><div>Enviamos um link de confirmação para <b>${esc(userEmail)}</b>. Abra o e-mail, toque no link e depois volte aqui.</div><div class="small">Não chegou? Veja a caixa de spam ou lixo eletrônico.</div>
+ <button class="btn" data-act="jaConfirmei" ${authBusy?'disabled':''}>Já confirmei</button>
+ <button class="btn2" data-act="reenviar" ${authBusy?'disabled':''}>Enviar o e-mail de novo</button>
+ <div class="small" id="auMsg" role="status">${esc(authMsg)}</div></div>
+ <div class="col" style="align-items:center"><button class="link" data-act="sairVerif">Usar outro e-mail</button></div></div>`}
+function vLogin(){if(authModo==='verificar')return vVerif();const m=authModo;const t={entrar:'Entrar',cadastro:'Criar conta',esqueci:'Recuperar senha'}[m];
+ return`<div class="col" style="gap:14px;padding-top:24px"><div><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Lucro, rotas e pagamentos do entregador.</div></div>
+ <div class="card col"><b>${t}</b>
+ <label class="f">E-mail<input type="email" id="auEmail" autocomplete="email" inputmode="email"></label>
+ ${m!=='esqueci'?`<label class="f">Senha<input type="password" id="auSenha" autocomplete="${m==='cadastro'?'new-password':'current-password'}"></label>`:''}
+ ${m==='cadastro'?`<label class="f">Repita a senha<input type="password" id="auSenha2" autocomplete="new-password"></label><div class="small">Use uma senha só sua, com pelo menos 8 caracteres. Evite datas e números de documentos.</div>`:''}
+ ${m!=='esqueci'?`<label class="row" style="gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="auVer" style="width:20px;height:20px"> Mostrar senha</label>`:''}
+ <button class="btn" data-act="${m==='entrar'?'login':m}" ${authBusy?'disabled':''}>${m==='entrar'?'Entrar':m==='cadastro'?'Criar conta':'Enviar link por e-mail'}</button>
+ <div class="small" id="auMsg" role="status">${esc(authMsg)}</div></div>
+ <div class="col" style="gap:4px;align-items:center">${m!=='entrar'?`<button class="link" data-act="authModo" data-v="entrar">Já tenho conta: entrar</button>`:''}${m!=='cadastro'?`<button class="link" data-act="authModo" data-v="cadastro">Criar conta nova</button>`:''}${m==='entrar'?`<button class="link" data-act="authModo" data-v="esqueci">Esqueci a senha</button>`:''}</div></div>`}
+async function authAct(a){const em=($('#auEmail')||{}).value?.trim()||'',s=($('#auSenha')||{}).value||'',s2=($('#auSenha2')||{}).value||'';const au=firebase.auth();
+ if(!em){authMsg='Digite seu e-mail.';render();return}
+ if(a==='cadastro'){if(s.length<8){authMsg='A senha precisa ter pelo menos 8 caracteres.';render();$('#auEmail').value=em;return}if(s!==s2){authMsg='As senhas não são iguais.';render();$('#auEmail').value=em;return}}
+ authBusy=true;authMsg='Aguarde…';render();$('#auEmail').value=em;
+ try{if(a==='login')await au.signInWithEmailAndPassword(em,s);
+  else if(a==='cadastro'){au.languageCode='pt-BR';const c=await au.createUserWithEmailAndPassword(em,s);try{await c.user.sendEmailVerification()}catch(e){}}
+  else{au.languageCode='pt-BR';await au.sendPasswordResetEmail(em);authMsg='Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova. Veja também o spam.'}}
+ catch(e){authMsg=AUTH_ERR[e&&e.code]||'Não deu certo. Tente de novo.'}
+ authBusy=false;if(authView){render();const x=$('#auEmail');if(x)x.value=em}}
+async function verifAct(a){const au=firebase.auth(),u=au.currentUser;if(!u){authModo='entrar';render();return}
+ if(a==='sairVerif'){await au.signOut();authModo='entrar';authMsg='';render();return}
+ authBusy=true;authMsg='Aguarde…';render();
+ try{if(a==='reenviar'){au.languageCode='pt-BR';await u.sendEmailVerification();authMsg='E-mail enviado de novo. Veja também o spam.'}
+  else{await u.reload();const u2=au.currentUser;if(u2&&u2.emailVerified){await u2.getIdToken(true);authBusy=false;authMsg='';entrar(u2);return}authMsg='Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.'}}
+ catch(e){authMsg=e&&e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Não deu certo. Tente de novo.'}
+ authBusy=false;render()}
+function baixarJson(){const d={app:'controle-rotas',versao:1,exportado:new Date().toISOString(),config:cfg,empresas,rotas,abast,pagamentos:Object.values(pags)};
+ const b=new Blob([JSON.stringify(d)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rotas-backup-'+hoje()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+ restNote='Arquivo baixado: '+rotas.length+' rotas, '+empresas.length+' empresas, '+abast.length+' abastecimentos.';const m=$('#impMsg');if(m)m.textContent=restNote}
+async function restaurar(file){const m=$('#impMsg');const say=t=>{restNote=t;const x=$('#impMsg');if(x)x.textContent=t};
+ let d;try{d=JSON.parse(await file.text())}catch(e){say('Arquivo inválido.');return}
+ if(!d||!Array.isArray(d.rotas)||!Array.isArray(d.empresas)){say('Esse arquivo não é uma cópia do Controle de Rotas.');return}
+ const clean=x=>JSON.parse(JSON.stringify(x));const jobs=[];
+ d.empresas.filter(x=>x&&x.id).forEach(x=>jobs.push([empRef(x.id),x]));
+ d.rotas.filter(x=>x&&x.id).forEach(x=>{if(x.criado==null)x.criado=x.atualizado||Date.parse((x.data||'2026-01-01')+'T12:00:00');jobs.push([rotaRef(x.id),x])});
+ (d.abast||[]).filter(x=>x&&x.id).forEach(x=>jobs.push([base.collection('abast').doc(x.id),x]));
+ (d.pagamentos||[]).filter(x=>x&&x.id).forEach(x=>jobs.push([base.collection('pagamentos').doc(x.id),x]));
+ say('Restaurando '+jobs.length+' registros…');let n=0;
+ try{for(let i=0;i<jobs.length;i+=400){const bt=db.batch();jobs.slice(i,i+400).forEach(([r,x])=>bt.set(r,clean(x)));await bt.commit();n+=Math.min(400,jobs.length-i);say('Restaurando… '+n+' de '+jobs.length)}
+  if(d.config&&typeof d.config==='object'){const c=clean(d.config);cfg={...cfg,...c};ls.set('cfg',cfg);await base.set({...c,tipo:'config'},{merge:true})}
+  say('Pronto: '+n+' registros restaurados.')}catch(e){say('Parou no meio ('+n+' salvos). Toque em Restaurar de novo com o mesmo arquivo.')}}
+document.addEventListener('change',ev=>{if(ev.target.id==='auVer'){['auSenha','auSenha2'].forEach(i=>{const x=document.getElementById(i);if(x)x.type=ev.target.checked?'text':'password'});return}if(ev.target.id==='restFile'&&ev.target.files[0]){restaurar(ev.target.files[0]);ev.target.value=''}});
+(function(){
+ if(typeof firebase==='undefined'){$('#app').innerHTML='<div class="card col" style="margin-top:20px"><b>Sem conexão</b><div class="small">Conecte à internet e abra o app de novo.</div></div>';return}
+ if(!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey||/COLE/.test(FIREBASE_CONFIG.apiKey)){$('#app').innerHTML='<div class="card" style="margin-top:20px">App ainda não configurado: falta preencher o firebase-config.js.</div>';return}
+ firebase.initializeApp(FIREBASE_CONFIG);
+ const fs=firebase.firestore();try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+ let started=false;
+ firebase.auth().onAuthStateChanged(u=>{authReady=true;if(!u){authView=true;render();return}
+  userEmail=u.email||'';
+  if(!u.emailVerified){authView=true;authModo='verificar';render();return}
+  entrar(u)});
+ window.entrar=async u=>{const was=authView;authView=false;authMsg='';authModo='entrar';
+  if(!started){started=true;try{await u.getIdToken(true)}catch(e){}if(!(await checkLib(fs,u))){started=false;render();return}startData(fs,u.uid)}
+  if(!was&&ls.get('bio-'+u.uid)){bioLockIfNeeded();return}
+  if(was){location.hash='#inicio';render()}};
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+function startData(fs,id){db=fs;uid=id;
+ base=db.doc('data/users/'+uid+'/app');
+ USO.abertura=1;setTimeout(usoFlush,5000);const timer=setTimeout(()=>{if(!loaded.e||!loaded.r){offline=true;render()}},10000);setTimeout(()=>{if(!window._catOk)loadCatalogo()},4000);
+ base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}},()=>{});
+ base.collection('pagamentos').onSnapshot(s=>{pags={};s.docs.forEach(d=>{const x=d.data();if(x&&x.id)pags[x.id]=x});if(['inicio','pagamentos'].includes(view))render()},()=>{});
+ base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));if(!catSemeado&&!window._catPed&&!s.metadata.fromCache){window._catPed=true;setTimeout(loadCatalogo,500)}loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
+ base.collection('abast').onSnapshot(s=>{abast=s.docs.map(d=>d.data()).filter(x=>x&&x.id);if(view!=='abastecimento'||!document.activeElement||document.activeElement.tagName!=='INPUT')render()},()=>{});
+ base.collection('rotas').orderBy('criado','desc').limit(500).onSnapshot(s=>{rotas=s.docs.map(d=>d.data()).filter(r=>r&&r.id);loaded.r=true;if(!s.metadata.fromCache){offline=false}if(loaded.e)clearTimeout(timer);
+  // recover local drafts newer than server
+  try{Object.keys(localStorage).filter(k=>k.startsWith('rota-')).forEach(k=>{const l=ls.get(k);if(!l)return;const sv=rotas.find(r=>r.id===l.id);if(!sv||(l.atualizado||0)>(sv.atualizado||0)){write(rotaRef(l.id),l);if(!sv)rotas.unshift(l)}})}catch(e){}
+  rotas.sort((a,b)=>(b.data+String(b.criado)).localeCompare(a.data+String(a.criado)));if(!s.metadata.fromCache){migrarBlocos();if(window._catOk&&!catSemeado&&loaded.e){catSemeado=true;setTimeout(catSync,300)}}
+  if(view==='rota'&&cur)return;render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
+}
+}
