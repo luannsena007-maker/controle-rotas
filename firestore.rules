@@ -114,6 +114,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Mensagens da Capi (problemas e sugestões). Quem tem vaga liberada envia; só o administrador lê,
+    // marca como resolvida e apaga. Nada é aplicado sozinho: o administrador decide.
+    match /feedback/{id} {
+      allow create: if confirmado() && temVaga()
+                    && request.resource.data.keys().hasOnly(['uid', 'email', 'tipo', 'texto', 'tela', 'versao', 'ua', 'criadoEm', 'status'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.tipo in ['problema', 'sugestao']
+                    && request.resource.data.texto is string
+                    && request.resource.data.texto.size() >= 5 && request.resource.data.texto.size() <= 1000
+                    && request.resource.data.tela is string && request.resource.data.tela.size() <= 40
+                    && request.resource.data.versao is string && request.resource.data.versao.size() <= 20
+                    && request.resource.data.ua is string && request.resource.data.ua.size() <= 200
+                    && request.resource.data.criadoEm == request.time
+                    && request.resource.data.status == 'novo';
+      allow read, delete: if confirmado() && admin();
+      allow update: if confirmado() && admin()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status in ['novo', 'resolvido'];
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
