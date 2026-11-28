@@ -159,7 +159,7 @@ async function cnpjBuscar(d){cnpjInfo={d,st:'load'};cnpjBoxUp();const tm=ms=>new
  if(cnpjInfo.d===d){cnpjInfo={d,st:'err'};cnpjBoxUp()}}
 function cnpjBoxUp(){const x=document.getElementById('cnpjBox');if(x)x.innerHTML=cnpjBoxHtml()}
 const tCase=t=>String(t||'').toLowerCase().replace(/(^|[\s/&(-])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Ltda|Me|Eireli|S\/a|Sa|Epp)\b/gi,m=>m.toUpperCase()).replace(/ (E|De|Da|Do|Das|Dos) /g,m=>m.toLowerCase());
-function cnpjBoxHtml(){if(!E)return'';const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
+function cnpjBoxHtml(){if(!E)return'';if(E._passo==='cnpj')return guiaCnpjHtml();const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
  const cat=E._novo&&!E._cat?catalogo.find(c=>soDig(c.cnpj)===d):null;const catH=cat?`<div class="banner g row" style="margin:0;gap:8px"><span style="flex:1">${esc(cat.nome)} já está no app.</span><button class="link" data-act="catUsar" data-v="${esc(normNome(cat.nome))}">Usar dados</button></div>`:'';
  const i=cnpjInfo;if(i.d!==d)return catH;
  if(i.st==='load')return catH+`<div class="small">Consultando na Receita…</div>`;
@@ -170,10 +170,24 @@ function cnpjBoxHtml(){if(!E)return'';const d=soDig(E.cnpj);if(d.length<14)retur
  ${i.fant?`<div class="small">Nome fantasia: <b style="color:var(--ink)">${esc(nm(i.fant))}</b></div>`:''}${i.cid?`<div class="small">${esc(tCase(i.cid))}${i.uf?' / '+esc(i.uf):''}</div>`:''}
  ${ativa?'':`<div class="small" style="color:#633806">Atenção: a empresa não está ativa na Receita.</div>`}
  <div class="row" style="gap:8px;flex-wrap:wrap">${i.fant?`<button class="btn2" data-act="cnpjNome" data-v="f" style="flex:1">Usar nome fantasia</button>`:''}<button class="btn2" data-act="cnpjNome" data-v="r" style="flex:1">Usar razão social</button></div></div>`}
+function guiaCnpjHtml(){const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
+ const cat=catalogo.find(c=>soDig(c.cnpj)===d);const i=cnpjInfo.d===d?cnpjInfo:{st:''};let h='';
+ if(cat)h+=`<div class="banner g" style="margin:0;display:block"><b>${esc(cat.nome)}</b> já está no app<br><span style="font-size:12px">${esc({pacote:'Pacote',hora:'Por hora',bloco:'Bloco'}[cat.forma]||'')}${cat.ciclo?' · '+esc(cat.ciclo):''}${cat.nf?' · com nota fiscal':''}</span></div>`;
+ if(i.st==='load')h+=`<div class="small">Consultando no app e na Receita…</div>`;
+ else if(i.st==='nf')h+=`<div class="banner r" style="margin:0">CNPJ não encontrado na Receita. Confira os números.</div>`;
+ else if(i.st==='err')h+=`<div class="small">Não consegui consultar a Receita agora. Você pode continuar mesmo assim.</div>`;
+ else if(i.st==='ok'){const ativa=/ativa/i.test(i.sit)&&!/inativa/i.test(i.sit);const a=normNome(cat?.nome),r=normNome(i.razao),f=normNome(i.fant);const conf=cat&&a&&(r.includes(a)||(f&&(f.includes(a)||a.includes(f))));
+  h+=`<div style="background:var(--soft);border-radius:10px;padding:10px" class="col"><b style="font-size:14px">${esc(tCase(i.razao))}</b>${i.fant?`<div class="small">Nome fantasia: ${esc(tCase(i.fant))}</div>`:''}<div class="small">${esc(tCase(i.sit)||'—')}${i.cid?' · '+esc(tCase(i.cid))+(i.uf?' / '+esc(i.uf):''):''}</div>${ativa?'':`<div class="small" style="color:#633806">Atenção: a empresa não está ativa na Receita.</div>`}${cat?(conf?`<div style="color:var(--g2);font-size:13px;font-weight:600">✓ Nome confere</div>`:`<div class="small" style="color:#633806">O nome no app (${esc(cat.nome)}) é diferente do da Receita. Confira no próximo passo.</div>`):''}</div>`}
+ if(i.st&&i.st!=='load')h+=`<button class="btn" data-act="guiaCont">${cat?'Continuar com esses dados':'Continuar'}</button>`;
+ return h}
 function catCarregar(c){Object.keys(c).forEach(k=>{if(!CAT_FORA.includes(k))E[k]=JSON.parse(JSON.stringify(c[k]))});E._cat=c.nome}
 function cnpjAuto(){if(E&&E.nf&&cnpjOk(E.cnpj)&&cnpjInfo.d!==soDig(E.cnpj))setTimeout(()=>{if(E&&cnpjInfo.d!==soDig(E.cnpj))cnpjBuscar(soDig(E.cnpj))},50)}
-function catBoxHtml(){if(!E||!E._novo)return'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
- const ms=catMatches(E.nome);if(!catalogo.length||!ms.length)return'';
+function guiaHtml(){const P=E._passo;
+ if(P==='nf')return`<div class="card col"><div class="small">Passo 1 de 2</div><b style="font-size:17px">A empresa exige nota fiscal para pagar?</b><div class="grid2"><button class="btn2" data-act="guiaNf" data-v="1" style="min-height:48px">Sim</button><button class="btn2" data-act="guiaNf" data-v="0" style="min-height:48px">Não</button></div><div class="small">Ex.: D&amp;N exige nota. Amazon Flex não exige.</div></div>`;
+ if(P==='cnpj')return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual o CNPJ da empresa?</b><input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj" autofocus><div id="cnpjBox" class="col" style="gap:8px">${cnpjBoxHtml()}</div><button class="link" data-act="guiaSemCnpj" style="align-self:flex-start;padding:0">Não tenho o CNPJ agora</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`;
+ return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual empresa?</b><input value="${esc(E.nome||'')}" placeholder="Comece a digitar o nome" data-xf="nome" data-live="cat" autocomplete="off"><div id="catBox">${catBoxHtml()}</div><button class="btn2" data-act="guiaZero">+ Cadastrar do zero</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`}
+function catBoxHtml(){if(!E||!E._novo)return'';if(E._passo==='form'&&!E._cat)return E._semCnpj?`<div class="banner a" style="margin-top:12px">Sem CNPJ por enquanto. Você pode completar depois em Empresas.</div>`:'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
+ const ms=catMatches(E.nome);if(!catalogo.length||!ms.length)return E._passo==='lista'?`<div class="small">${catalogo.length?'Nenhuma empresa com esse nome no app.':'Ainda não há empresas cadastradas no app.'}</div>`:'';
  return`<div class="card col" style="gap:6px"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${(E.nome||'').trim()?'Encontramos no app':'Empresas já cadastradas no app'}</b>${info('catalogo','empresas cadastradas')}</div>
  ${ms.slice(0,8).map(c=>`<button class="row" data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="width:100%;border:1px solid var(--line2);background:none;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;gap:8px;min-height:48px;cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(c.ciclo):''}${c.nf?' · com nota fiscal':''}</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Usar dados</span></button>`).join('')}</div>`}
 let pzForm=null,jnSel='',jnOpen=false;
@@ -528,6 +542,7 @@ function vEmpresa(){
  const fi=(k,lab,ex='')=>`<label class="f">${lab}<input ${ex} value="${esc(E[k]??'')}" data-xf="${k}"></label>`;
  const forma=(v,l)=>`<button class="chip ${E.forma===v?'on':''}" data-act="xset" data-k="forma" data-v="${v}">${l}</button>`;
  const tg=(k,on)=>`<button type="button" role="switch" aria-checked="${on}" data-act="xtoggle" data-k="${k}" style="width:50px;height:30px;border-radius:15px;border:none;background:${on?'var(--g)':'var(--line2)'};display:flex;align-items:center;justify-content:${on?'flex-end':'flex-start'};padding:3px;flex:none"><span style="width:24px;height:24px;border-radius:12px;background:#fff"></span></button>`;
+ if(E._novo&&E._passo&&E._passo!=='form')return header('Nova empresa','empresas')+notice()+guiaHtml();
  return header(E._novo?'Nova empresa':'Editar empresa','empresas')+notice()+`
  ${E._colar?`<div class="card col" id="colarBox" style="background:var(--soft)"><div class="row"><b style="flex:1;font-size:14px">Preencher com a mensagem da transportadora</b>${info('colar','colar mensagem')}</div>${tip('colar')}
  <textarea id="colarTxt" placeholder="Cole aqui a mensagem com valores, ciclo de pagamento e nota fiscal"></textarea>
@@ -547,7 +562,7 @@ function vEmpresa(){
  ${E.ciclo==='mensal'?`<label class="f">Dia do mês seguinte em que cai<input inputmode="numeric" value="${esc(E.mesDia??'')}" placeholder="10" data-xf="mesDia" data-live="dias"></label>`:''}
  ${E.ciclo?`<div class="tip" id="diasEx" style="margin-top:0">${esc(exPag())}</div>`:''}
  <div class="row" style="gap:6px"><span class="small" style="flex:1">Exige nota fiscal para pagar?</span>${info('nfi','nota fiscal')}</div>${tip('nfi')}<div class="seg"><button class="chip ${E.nf===true?'on':''}" data-act="xset" data-k="nf" data-v="1">Sim</button><button class="chip ${E.nf===false?'on':''}" data-act="xset" data-k="nf" data-v="0">Não</button></div>
- ${E.nf?`<label class="f">CNPJ da empresa *<input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj"></label><div id="cnpjBox" class="col" style="gap:6px">${cnpjBoxHtml()}</div>`+fi('nfDias','Lembrar de enviar a nota quantos dias depois que o período fecha','inputmode="numeric" placeholder="1"'):''}</div>
+ ${E.nf?`<label class="f">CNPJ da empresa<input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj"></label><div id="cnpjBox" class="col" style="gap:6px">${cnpjBoxHtml()}</div>`+fi('nfDias','Lembrar de enviar a nota quantos dias depois que o período fecha','inputmode="numeric" placeholder="1"'):''}</div>
  <div class="card col"><h2 style="margin:0;gap:6px" class="row">Região ${info('regTipo','tipo de região')}</h2><div class="seg"><button class="chip ${E.regiaoTipo==='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="fixa">Fixa</button><button class="chip ${E.regiaoTipo!=='fixa'?'on':''}" data-act="xset" data-k="regiaoTipo" data-v="aleatoria">Aleatória</button></div>
  ${E.regiaoTipo==='fixa'?fi('regiaoFixa','Sua região nesta empresa','placeholder="Samambaia"'):`<div class="small">Regiões salvas</div>${chipList('regioes','Nova região')}`}</div>
  <div id="xErr" class="err" style="margin-top:10px"></div>
@@ -592,7 +607,7 @@ function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>
  <div class="card col"><b>Conta</b><div class="small">Conectado como ${esc(userEmail||'')}</div><button class="btn2" data-act="sair">Sair da conta</button></div>`}
 // ---------- ROUTING
 function route(){const h=(location.hash||'#inicio').slice(1);
- if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
+ if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,_passo:'nf',forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
  else{view=['inicio','rota','rotas','empresas','ajustes','abastecimento','analises','pagamentos'].includes(h)?h:'inicio';if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
  openInfo.clear();menuOpen=false;maisOpen='';if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
@@ -600,7 +615,7 @@ window.addEventListener('hashchange',route);
 let saveTimer=null;
 function saveRota0(r){const i=rotas.findIndex(x=>x.id===r.id);if(i>=0)rotas[i]=r;else rotas.unshift(r);if(base){r.atualizado=Date.now();write(rotaRef(r.id),r)}else ls.set('rota-'+r.id,r)}
 function saveRota(now){if(cur&&cur.status==='rascunho')return;ls.set('rota-'+cur.id,cur);{const c=JSON.parse(JSON.stringify(cur));delete c._ver;delete c.editRegiao;const i=rotas.findIndex(r=>r.id===c.id);if(i>=0)rotas[i]=c;else rotas.unshift(c)}clearTimeout(saveTimer);const go=()=>{if(!base)return;cur.atualizado=Date.now();write(rotaRef(cur.id),cur).then(ok=>{if(ok){savedAt=agora();paintSave()}})};if(now)go();else saveTimer=setTimeout(go,700)}
-function saveEmp(e){const c={...e};delete c._novo;delete c._colar;return base?write(empRef(c.id),c):Promise.resolve(false)}
+function saveEmp(e){const c={...e};Object.keys(c).forEach(k=>{if(k[0]==='_')delete c[k]});return base?write(empRef(c.id),c):Promise.resolve(false)}
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.sf!=null&&startForm){startForm[t.dataset.sf]=t.value;if(t.dataset.sf==='data'){render();return}
   if(t.dataset.sf==='horSel'){if(t.value&&t.value!=='outro'){const[i,f]=t.value.split('-');startForm.inicio=i;startForm.fim=f}else if(t.value==='outro'){startForm.inicio='';startForm.fim=''}render();return}
@@ -681,8 +696,13 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
   if(cur.status==='rascunho'){cur.status='aberta';if(cur._substitui){const sid=cur._substitui;del(rotaRef(sid));rotas=rotas.filter(x=>x.id!==sid);delete cur._substitui}}
   const nx=ET(cur).find(([x])=>!cur.etapas[x]?.ok&&!cur.etapas[x]?.pulado);if(nx){cur.etapas[nx[0]]=cur.etapas[nx[0]]||{}}
   saveRota(true);render();return}
+ if(a==='guiaNf'){E.nf=v==='1';E._passo=E.nf?'cnpj':'lista';render();return}
+ if(a==='guiaVolta'){E._passo='nf';render();return}
+ if(a==='guiaZero'){E._passo='form';render();return}
+ if(a==='guiaSemCnpj'){E.cnpj='';E._semCnpj=true;E._passo='form';render();return}
+ if(a==='guiaCont'){const d=soDig(E.cnpj);const cat=catalogo.find(c=>soDig(c.cnpj)===d);const i=cnpjInfo.d===d?cnpjInfo:{};if(cat){catCarregar(cat);E.nf=true}else if(i.st==='ok'&&!E.nome)E.nome=tCase(i.fant||i.razao);E.cnpj=cnpjFmt(d);E._passo='form';render();window.scrollTo(0,0);return}
  if(a==='cnpjNome'){const i=cnpjInfo;if(E&&i.st==='ok'){E.nome=tCase(v==='f'?i.fant:i.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome;const c=$('#catBox');if(c)c.innerHTML=catBoxHtml()}return}
- if(a==='catUsar'){const c=catalogo.find(x=>normNome(x.nome)===v);if(c&&E){catCarregar(c);render();window.scrollTo(0,0)}return}
+ if(a==='catUsar'){const c=catalogo.find(x=>normNome(x.nome)===v);if(c&&E){catCarregar(c);E._passo='form';render();window.scrollTo(0,0)}return}
  if(a==='pzNova'){if(travada(cur))return;pzForm={km:'',hora:b.dataset.full?'':agora(),kmVolta:'',horaVolta:'',full:!!b.dataset.full};render();return}
  if(a==='pzCancel'){pzForm=null;render();return}
  if(a==='pzSalvar'){if(travada(cur))return;const er=$('#pzErr');const f=pzForm;if(!isFinite(numKm(f.km))){er.textContent='Informe o km do painel.';return}if(!f.hora){er.textContent='Informe a hora.';return}
@@ -713,7 +733,7 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='calAplicar'){const val=$('#calVal').value;if(!isFinite(dec(val))){return}const m=new Map((E.feriados||[]).map(f=>[f.data,f.valor]));calSel.forEach(d=>m.set(d,val));E.feriados=[...m].map(([data,valor])=>({data,valor}));calSel=new Set();render();return}
  if(a==='ferRm'){E.feriados=(E.feriados||[]).filter(f=>f.data!==b.dataset.d);render();return}
  if(a==='salvarEmp'){const er=$('#xErr');if(!(E.nome||'').trim()){er.textContent='Informe o nome da empresa.';return}if(!E.forma){er.textContent='Escolha a forma de pagamento.';return}
-  if(E.nf&&!cnpjOk(E.cnpj)){er.textContent=(E.cnpj?'Esse CNPJ não é válido. Confira os números.':'Informe o CNPJ: a empresa exige nota fiscal.');return}if(E.cnpj){if(!cnpjOk(E.cnpj)&&!E.nf){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}E.cnpj=cnpjFmt(E.cnpj)}
+  if(soDig(E.cnpj)&&!cnpjOk(E.cnpj)){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}if(E.cnpj){if(!cnpjOk(E.cnpj)&&!E.nf){er.textContent='Esse CNPJ não é válido. Confira os números ou apague o campo.';return}E.cnpj=cnpjFmt(E.cnpj)}
   E.nome=E.nome.trim();if(calSel.size){er.textContent='Você marcou datas no calendário: toque em Aplicar antes de salvar.';return}
   const ok=await saveEmp(E);if(ok===false&&base){er.textContent='Não consegui salvar agora. Tente de novo.';return}catPublicar(E);
   if(!base){er.textContent='Sem conexão com o banco de dados: não dá para salvar empresas agora.';return}
