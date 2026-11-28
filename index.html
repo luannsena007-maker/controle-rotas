@@ -152,7 +152,7 @@ function catPublicar(e){if(!db||!uid||!e||!e.nome)return;const id=normNome(e.nom
  db.collection('catalogo').doc(id).set(JSON.parse(JSON.stringify(c))).then(()=>{const i=catalogo.findIndex(x=>normNome(x.nome)===id);if(i>=0)catalogo[i]=c;else catalogo.push(c)}).catch(()=>{})}
 let cnpjInfo={d:'',st:''};
 async function cnpjBuscar(d){cnpjInfo={d,st:'load'};cnpjBoxUp();const tm=ms=>new Promise((_,r)=>setTimeout(()=>r(new Error('t')),ms));
- const ok=info=>{if(cnpjInfo.d!==d)return;cnpjInfo={d,st:'ok',...info};if(E&&soDig(E.cnpj)===d){E.razaoSocial=info.razao;E.situacao=info.sit}cnpjBoxUp()};
+ const ok=info=>{if(cnpjInfo.d!==d)return;cnpjInfo={d,st:'ok',...info};if(E&&soDig(E.cnpj)===d){E.razaoSocial=info.razao;E.situacao=info.sit;if(!(E.nome||'').trim()&&E._passo!=='cnpj'){E.nome=tCase(info.fant||info.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome}}cnpjBoxUp()};
  const nf=()=>{if(cnpjInfo.d===d){cnpjInfo={d,st:'nf'};cnpjBoxUp()}};
  try{const r=await Promise.race([fetch('https://brasilapi.com.br/api/cnpj/v1/'+d),tm(8000)]);if(r.status===404||r.status===400){nf();return}if(r.ok){const j=await r.json();ok({razao:j.razao_social||'',fant:j.nome_fantasia||'',sit:j.descricao_situacao_cadastral||'',cid:j.municipio||'',uf:j.uf||''});return}}catch(e){}
  try{const r=await Promise.race([fetch('https://open.cnpja.com/office/'+d),tm(8000)]);if(r.status===404||r.status===400){nf();return}if(r.ok){const j=await r.json();ok({razao:j.company?.name||'',fant:j.alias||'',sit:j.status?.text||'',cid:j.address?.city||'',uf:j.address?.state||''});return}}catch(e){}
@@ -169,10 +169,15 @@ function cnpjBoxHtml(){if(!E)return'';if(E._passo==='cnpj')return guiaCnpjHtml()
  return catH+`<div style="background:var(--soft);border-radius:10px;padding:10px" class="col"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${esc(nm(i.razao))}</b><span class="tag ${ativa?'g':'a'}">${esc(tCase(i.sit)||'—')}</span></div>
  ${i.fant?`<div class="small">Nome fantasia: <b style="color:var(--ink)">${esc(nm(i.fant))}</b></div>`:''}${i.cid?`<div class="small">${esc(tCase(i.cid))}${i.uf?' / '+esc(i.uf):''}</div>`:''}
  ${ativa?'':`<div class="small" style="color:#633806">Atenção: a empresa não está ativa na Receita.</div>`}
- <div class="row" style="gap:8px;flex-wrap:wrap">${i.fant?`<button class="btn2" data-act="cnpjNome" data-v="f" style="flex:1">Usar nome fantasia</button>`:''}<button class="btn2" data-act="cnpjNome" data-v="r" style="flex:1">Usar razão social</button></div></div>`}
+ </div>`}
+const CICLO_TXT={diario:'todo dia',semanal:'toda semana',quinzenal:'a cada 15 dias',mensal:'todo mês'};
+const nomeBate=(nome,i)=>{const a=normNome(nome),r=normNome(i.razao),f=normNome(i.fant);return a.length>=2&&(r.startsWith(a)||(f&&(f.startsWith(a)||a.startsWith(f))))};
+function guiaCat(d){const c=catalogo.find(x=>soDig(x.cnpj)===d);if(c)return c;const i=cnpjInfo.d===d&&cnpjInfo.st==='ok'?cnpjInfo:null;return i?catalogo.find(x=>nomeBate(x.nome,i))||null:null}
+function guiaMeu(d){const i=cnpjInfo.d===d&&cnpjInfo.st==='ok'?cnpjInfo:null;return empresas.find(e=>soDig(e.cnpj)===d)||(i?empresas.find(e=>nomeBate(e.nome,i)):null)||null}
 function guiaCnpjHtml(){const d=soDig(E.cnpj);if(d.length<14)return'';if(!cnpjOk(d))return`<div class="small" style="color:var(--r)">CNPJ inválido: confira os números.</div>`;
- const cat=catalogo.find(c=>soDig(c.cnpj)===d);const i=cnpjInfo.d===d?cnpjInfo:{st:''};let h='';
- if(cat)h+=`<div class="banner g" style="margin:0;display:block"><b>${esc(cat.nome)}</b> já está no app<br><span style="font-size:12px">${esc({pacote:'Pacote',hora:'Por hora',bloco:'Bloco'}[cat.forma]||'')}${cat.ciclo?' · '+esc(cat.ciclo):''}${cat.nf?' · com nota fiscal':''}</span></div>`;
+ const cat=guiaCat(d);const meu=guiaMeu(d);const i=cnpjInfo.d===d?cnpjInfo:{st:''};let h='';
+ if(meu)h+=`<div class="banner a row" style="margin:0;gap:8px"><span style="flex:1">Você já tem <b>${esc(meu.nome)}</b> cadastrada.</span><a href="#empresa-${esc(meu.id)}" class="link">Abrir</a></div>`;
+ if(cat)h+=`<div class="banner g" style="margin:0;display:block"><b>${esc(cat.nome)}</b> já está no app<br><span style="font-size:12px">${esc({pacote:'Pacote',hora:'Por hora',bloco:'Bloco'}[cat.forma]||'')}${cat.ciclo?' · '+esc(CICLO_TXT[cat.ciclo]||cat.ciclo):''}${cat.nf?' · com nota fiscal':''}</span></div>`;
  if(i.st==='load')h+=`<div class="small">Consultando no app e na Receita…</div>`;
  else if(i.st==='nf')h+=`<div class="banner r" style="margin:0">CNPJ não encontrado na Receita. Confira os números.</div>`;
  else if(i.st==='err')h+=`<div class="small">Não consegui consultar a Receita agora. Você pode continuar mesmo assim.</div>`;
@@ -189,7 +194,7 @@ function guiaHtml(){const P=E._passo;
 function catBoxHtml(){if(!E||!E._novo)return'';if(E._passo==='form'&&!E._cat)return E._semCnpj?`<div class="banner a" style="margin-top:12px">Sem CNPJ por enquanto. Você pode completar depois em Empresas.</div>`:'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
  const ms=catMatches(E.nome);if(!catalogo.length||!ms.length)return E._passo==='lista'?`<div class="small">${catalogo.length?'Nenhuma empresa com esse nome no app.':'Ainda não há empresas cadastradas no app.'}</div>`:'';
  return`<div class="card col" style="gap:6px"><div class="row" style="gap:6px"><b style="font-size:14px;flex:1">${(E.nome||'').trim()?'Encontramos no app':'Empresas já cadastradas no app'}</b>${info('catalogo','empresas cadastradas')}</div>
- ${ms.slice(0,8).map(c=>`<button class="row" data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="width:100%;border:1px solid var(--line2);background:none;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;gap:8px;min-height:48px;cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(c.ciclo):''}${c.nf?' · com nota fiscal':''}</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Usar dados</span></button>`).join('')}</div>`}
+ ${ms.slice(0,8).map(c=>`<button class="row" data-act="catUsar" data-v="${esc(normNome(c.nome))}" style="width:100%;border:1px solid var(--line2);background:none;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;gap:8px;min-height:48px;cursor:pointer"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b><span class="small" style="display:block">${esc({pacote:'Por pacote',hora:'Por hora',bloco:'Por bloco'}[c.forma]||'')}${c.ciclo?' · '+esc(CICLO_TXT[c.ciclo]||c.ciclo):''}${c.nf?' · com nota fiscal':''}</span></span><span style="color:var(--g2);font-weight:600;font-size:13px">Usar dados</span></button>`).join('')}</div>`}
 let pzForm=null,jnSel='',jnOpen=false;
 let view='inicio',edit=null,cur=null,openInfo=new Set(),savedAt='',saveErr='',startForm=null,empMsg='';
 const chain={};
@@ -700,7 +705,7 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='guiaVolta'){E._passo='nf';render();return}
  if(a==='guiaZero'){E._passo='form';render();return}
  if(a==='guiaSemCnpj'){E.cnpj='';E._semCnpj=true;E._passo='form';render();return}
- if(a==='guiaCont'){const d=soDig(E.cnpj);const cat=catalogo.find(c=>soDig(c.cnpj)===d);const i=cnpjInfo.d===d?cnpjInfo:{};if(cat){catCarregar(cat);E.nf=true}else if(i.st==='ok'&&!E.nome)E.nome=tCase(i.fant||i.razao);E.cnpj=cnpjFmt(d);E._passo='form';render();window.scrollTo(0,0);return}
+ if(a==='guiaCont'){const d=soDig(E.cnpj);const cat=guiaCat(d);const i=cnpjInfo.d===d?cnpjInfo:{};if(cat){catCarregar(cat);E.nf=true}else if(i.st==='ok'&&!E.nome)E.nome=tCase(i.fant||i.razao);E.cnpj=cnpjFmt(d);E._passo='form';render();window.scrollTo(0,0);return}
  if(a==='cnpjNome'){const i=cnpjInfo;if(E&&i.st==='ok'){E.nome=tCase(v==='f'?i.fant:i.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome;const c=$('#catBox');if(c)c.innerHTML=catBoxHtml()}return}
  if(a==='catUsar'){const c=catalogo.find(x=>normNome(x.nome)===v);if(c&&E){catCarregar(c);E._passo='form';render();window.scrollTo(0,0)}return}
  if(a==='pzNova'){if(travada(cur))return;pzForm={km:'',hora:b.dataset.full?'':agora(),kmVolta:'',horaVolta:'',full:!!b.dataset.full};render();return}
