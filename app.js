@@ -633,7 +633,10 @@ function vPriv(){const adm=window._vagas&&window._vagas[uid]==='1';
  return header('Privacidade','ajustes')+`<div class="card col"><div class="mute">Resumo de como o app cuida dos seus dados.</div>${privLista()}${privResp}
  ${adm?'<button class="btn2" data-act="baixarJson">Baixar cópia</button><div class="small">A conta do administrador não pode ser excluída por aqui.</div>':'<div class="grid2"><button class="btn2" data-act="baixarJson">Baixar cópia</button><button class="btn2" data-act="excAbrir" style="color:var(--r)">Excluir minha conta</button></div>'}
  <div class="small" id="impMsg">${esc(restNote)}</div><div class="small">Atualizado em ${PRIV_DATA}</div></div>`}
-function privAviso(){if(excluindo||privMostrado||cfg.privOk)return;if(authView||lockView||libView||$('#modal').innerHTML){setTimeout(privAviso,2000);return}privMostrado=true;
+let privChecando=false;
+async function privAviso(){if(excluindo||privMostrado||cfg.privOk||privChecando||!base)return;if(authView||lockView||libView||$('#modal').innerHTML){setTimeout(privAviso,2000);return}
+ privChecando=true;try{const s=await base.get({source:'server'});if(s.exists){const d=s.data()||{};if(d.privOk){cfg={...cfg,privOk:d.privOk};ls.set('cfg',cfg);return}}}catch(e){setTimeout(privAviso,15000);return}finally{privChecando=false}
+ if(privMostrado||cfg.privOk||$('#modal').innerHTML){if(!privMostrado&&!cfg.privOk)setTimeout(privAviso,2000);return}privMostrado=true;
  $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Privacidade"><div class="sheet col" style="max-height:88vh;overflow:auto"><b style="font:600 18px 'Space Grotesk',sans-serif">Como o app cuida dos seus dados</b>${privLista()}${privResp}<button class="btn" data-act="privOk">Entendi</button><div class="small" style="text-align:center">Você pode ver isso de novo em Ajustes → Privacidade.</div></div></div>`;
  $('#modal').onclick=null}
 function excAbrir(){if(window._vagas&&window._vagas[uid]==='1')return;
@@ -1017,7 +1020,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 function startData(fs,id){db=fs;uid=id;
  base=db.doc('data/users/'+uid+'/app');
  USO.abertura=1;setTimeout(usoFlush,5000);const timer=setTimeout(()=>{if(!loaded.e||!loaded.r){offline=true;render()}},10000);setTimeout(()=>{if(!window._catOk)loadCatalogo()},4000);
- base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}if(!s.metadata.fromCache&&!cfg.privOk&&!privMostrado)setTimeout(privAviso,1500)},()=>{});
+ base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}if(!cfg.privOk&&!privMostrado)setTimeout(privAviso,1500)},()=>{});
  base.collection('pagamentos').onSnapshot(s=>{pags={};s.docs.forEach(d=>{const x=d.data();if(x&&x.id)pags[x.id]=x});if(['inicio','pagamentos'].includes(view))render()},()=>{});
  base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));if(!catSemeado&&!window._catPed&&!s.metadata.fromCache){window._catPed=true;setTimeout(loadCatalogo,500)}loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
  base.collection('abast').onSnapshot(s=>{abast=s.docs.map(d=>d.data()).filter(x=>x&&x.id);if(view!=='abastecimento'||!document.activeElement||document.activeElement.tagName!=='INPUT')render()},()=>{});
