@@ -61,10 +61,10 @@ function cnpjOk(t){const c=soDig(t);if(c.length!==14||/^(\d)\1+$/.test(c))return
 const cnpjMask=t=>{const c=soDig(t).slice(0,14);let o=c.slice(0,2);if(c.length>2)o+='.'+c.slice(2,5);if(c.length>5)o+='.'+c.slice(5,8);if(c.length>8)o+='/'+c.slice(8,12);if(c.length>12)o+='-'+c.slice(12);return o};
 const cnpjFmt=t=>{const c=soDig(t);return c.length===14?c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):t};
 let catTodos=[];
-let USO={telas:{},acoes:{},catUsados:{}},usoT=null;
+let USO={telas:{},acoes:{},catUsados:{}},usoT=null,excluindo=false,privMostrado=false;
 function uso(g,k){if(!k)return;USO[g][k]=(USO[g][k]||0)+1;clearTimeout(usoT);usoT=setTimeout(usoFlush,20000)}
 let usoUlt=0;
-function usoFlush(){if(!db||!uid||window._vagaStatus!=='ativo')return;const falta=16000-(Date.now()-usoUlt);if(falta>0){clearTimeout(usoT);usoT=setTimeout(usoFlush,falta+200);return}usoUlt=Date.now();const inc=firebase.firestore.FieldValue&&firebase.firestore.FieldValue.increment;const d={ultimoAcesso:Date.now(),email:(firebase.auth().currentUser||{}).email||'',t:firebase.firestore.FieldValue.serverTimestamp()};let n=0;
+function usoFlush(){if(excluindo||!db||!uid||window._vagaStatus!=='ativo')return;const falta=16000-(Date.now()-usoUlt);if(falta>0){clearTimeout(usoT);usoT=setTimeout(usoFlush,falta+200);return}usoUlt=Date.now();const inc=firebase.firestore.FieldValue&&firebase.firestore.FieldValue.increment;const d={ultimoAcesso:Date.now(),email:(firebase.auth().currentUser||{}).email||'',t:firebase.firestore.FieldValue.serverTimestamp()};let n=0;
  ['telas','acoes'].forEach(g=>{const o={};Object.keys(USO[g]).forEach(k=>{o[k]=inc?inc(USO[g][k]):USO[g][k];n++});if(Object.keys(o).length)d[g]=o});
  if(Object.keys(USO.catUsados).length){d.catUsados={};Object.keys(USO.catUsados).forEach(k=>d.catUsados[k]=true)}if(USO.abertura){d.aberturas=inc?inc(1):1;delete USO.abertura}
  USO={telas:{},acoes:{},catUsados:{}};db.collection('stats').doc(uid).set(d,{merge:true}).catch(()=>{})}
@@ -76,7 +76,7 @@ function catElegivel(e){if(!e||!e.nome)return false;if(!rotas.some(r=>r.empresaI
 function catVerif(e){try{return ciclosPag().some(g=>g.empId===e.id&&g.pago)}catch(x){return false}}
 const catConfPend=new Set();
 async function catConfirmaCnpj(e){if(catConfPend.has(e.id))return;catConfPend.add(e.id);const res=await receitaGet(soDig(e.cnpj));if(res.st!=='ok')return;const e2={...e,razaoSocial:res.razao,situacao:res.sit};const i=empresas.findIndex(x=>x.id===e.id);if(i>=0)empresas[i]=e2;await saveEmp(e2);catPublicar(e2);if(view==='empresas'||view==='admin')render()}
-function catSync(){if(!db||!uid||!window._catOk)return;empresas.forEach(e=>{if(e.nf&&cnpjOk(e.cnpj)&&!e.razaoSocial&&rotas.some(r=>r.empresaId===e.id&&r.status==='fechada'))catConfirmaCnpj(e);else if(catElegivel(e))catPublicar(e)});
+function catSync(){if(excluindo||!db||!uid||!window._catOk)return;empresas.forEach(e=>{if(e.nf&&cnpjOk(e.cnpj)&&!e.razaoSocial&&rotas.some(r=>r.empresaId===e.id&&r.status==='fechada'))catConfirmaCnpj(e);else if(catElegivel(e))catPublicar(e)});
  catTodos.filter(c=>c.criadoPor===uid&&!c.removido).forEach(c=>{const e=empresas.find(x=>x.id===c.origem)||empresas.find(x=>normNome(x.nome)===c._id);if(!e||!catElegivel(e)||normNome(e.nome)!==c._id){db.collection('catalogo').doc(c._id).delete().then(()=>{catTodos=catTodos.filter(x=>x._id!==c._id);catalogo=catalogo.filter(x=>x._id!==c._id)}).catch(()=>{})}})}
 function catMatches(q){const n=normNome(q);return catalogo.filter(c=>(!n||normNome(c.nome).startsWith(n)||(n.length>=3&&n.startsWith(normNome(c.nome))))).sort((a,b)=>(b.verificada?1:0)-(a.verificada?1:0)||a.nome.localeCompare(b.nome))}
 function catPublicar(e){if(!db||!uid||!e||!e.nome||!catElegivel(e))return;const id=normNome(e.nome);if(!id)return;if(catTodos.some(c=>c._id===id&&c.removido))return;if(soDig(e.cnpj).length===14&&catalogo.some(c=>soDig(c.cnpj)===soDig(e.cnpj)&&c.criadoPor!==uid))return;const ex=catalogo.find(c=>normNome(c.nome)===id);if(ex&&ex.criadoPor!==uid)return;
@@ -199,7 +199,7 @@ function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFini
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');if(e.nf&&!cnpjOk(e.cnpj))f.push('CNPJ');return f}
 function render(){{const p=document.getElementById('infoPop');if(p)p.remove()}setTimeout(capiBtn,0);
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
- const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes,admin:vAdmin}[view]||vInicio;
+ const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes,privacidade:vPriv,admin:vAdmin}[view]||vInicio;
  {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView||libView)?'none':''}
  $('#app').innerHTML=v();}
 function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
@@ -341,7 +341,7 @@ let ADM={stats:null,err:'',fb:null},admOpen=new Set();
 const admSec=(k,tit,n,corpo)=>{const op=admOpen.has(k);return`<button data-act="admTog" data-v="${k}" aria-expanded="${op}" class="card row" style="width:100%;box-sizing:border-box;gap:8px;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:52px"><b style="flex:1;font-size:15px">${tit} (${n})</b><span style="color:var(--mute)">${op?'▴':'▾'}</span></button>${op?`<div class="card" style="padding:2px 14px;margin-top:-6px">${corpo}</div>`:''}`};
 function admVagas(){if(!db)return;const ids=['1','2','3'];Promise.all(ids.map(i=>db.doc('vagas/'+i).get())).then(sn=>{guardaVagas(sn,ids);if(view==='admin')render()}).catch(()=>{})}
 function admLoad(){if(!db||!window._admin)return;db.collection('feedback').orderBy('criadoEm','desc').limit(100).get().then(s=>{ADM.fb=s.docs.map(d=>({...d.data(),_id:d.id}));if(view==='admin')render()}).catch(()=>{ADM.fb=ADM.fb||[]});loadCatalogo();admVagas();db.collection('stats').get().then(s=>{ADM.stats=s.docs.map(d=>({...d.data(),_id:d.id}));ADM.err='';if(view==='admin')render()}).catch(e=>{ADM.err='Não consegui ler as estatísticas. Confira se as regras novas do Firebase foram publicadas.';if(view==='admin')render()})}
-const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
+const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',privacidade:'Privacidade',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
 const ACAO_TXT={rotaConcluida:'Rotas concluídas',pagamentoRecebido:'Pagamentos marcados',abastecimento:'Abastecimentos salvos',pausa:'Pausas usadas',juntar:'Rotas juntadas'};
 function vAdmin(){if(!window._admin)return vInicio();const st=ADM.stats||[];const vg=window._vagas||{};
  const soma=g=>{const o={};st.forEach(u=>Object.entries(u[g]||{}).forEach(([k,v])=>{if(k!=='admin')o[k]=(o[k]||0)+(+v||0)}));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
@@ -608,13 +608,67 @@ function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>
  <div class="card col" id="impBox"><div class="row" style="gap:6px"><b>Cópia completa (backup)</b>${info('backup','cópia completa')}</div>
  <div class="row" style="gap:8px"><button class="btn2" data-act="baixarJson" style="flex:1">Baixar cópia</button><label class="btn2" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurar<input type="file" id="restFile" accept=".json,application/json" style="display:none"></label></div><div class="small" id="impMsg">${esc(restNote)}</div></div>
  <div class="card col"><div class="row" style="gap:6px"><b>Cópia de segurança</b>${info('csv','cópia em planilha')}</div><button class="btn2" data-act="exportar">Copiar rotas (CSV)</button><div id="expMsg" class="small"></div></div>
- <div class="small" style="text-align:center;margin:8px 0">Para melhorar o app, ele registra quais telas e funções você usa (sem valores e sem dados das suas rotas).</div>
+ <a href="#privacidade" class="card row" style="text-decoration:none;color:var(--ink)"><div style="flex:1"><b>Privacidade</b><div class="small">O que o app guarda, quem vê e como excluir sua conta.</div></div><span style="color:var(--mute)">›</span></a>
  <div class="card col"><b>Entrar com a digital</b>${bioOk?(ls.get(bioKey())?`<div class="small">Ativada neste aparelho: ao abrir o app (ou voltar depois de 3 minutos fora), ele pede a digital.</div><button class="btn2" data-act="bioDesativar">Desativar neste aparelho</button>`:`<div class="small">Use a digital (ou o desbloqueio do celular) para abrir o app, sem digitar a senha. Vale só para este aparelho.</div><button class="btn2" data-act="bioAtivar">Ativar digital neste aparelho</button>`):`<div class="small">Este aparelho ou navegador não tem leitor de digital disponível.</div>`}<div class="small">${esc(bioNote)}</div></div>
  <div class="card col"><b>Conta</b><div class="small">Conectado como ${esc(userEmail||'')}</div><button class="btn2" data-act="sair">Sair da conta</button></div>`}
+// ---------- PRIVACIDADE (LGPD)
+const PRIV_ITENS=[
+ ['O que fica guardado','Seu e-mail, empresas, rotas (km, horários, pacotes, regiões), abastecimentos e pagamentos.'],
+ ['Para que serve','Calcular seus ganhos, custos e pagamentos. Nada é vendido nem usado para propaganda.'],
+ ['Onde fica','No Google Firebase, em servidor em São Paulo. Outros usuários não veem seus dados.'],
+ ['Quem pode ver','O responsável pelo app consegue ver seus registros, só para dar suporte e melhorar o app. Ele também recebe as mensagens que você envia em Problemas e sugestões.'],
+ ['Registro de uso','O app conta quantas vezes você abre e quais telas e funções usa, sem valores.'],
+ ['O que é compartilhado','Nome e CNPJ das empresas entram no catálogo para outros usuários, sem valores nem regiões. O CNPJ é consultado na BrasilAPI e no CNPJá.'],
+ ['Por quanto tempo','Enquanto sua conta existir. Se você excluir a conta, tudo é apagado na hora.'],
+ ['Seus direitos','Pedir cópia, correção ou exclusão dos dados e da conta. A cópia e a exclusão você faz aqui mesmo, nesta tela.']];
+const PRIV_DATA='29/11/2026';
+const privLista=()=>PRIV_ITENS.map(([t,x])=>`<div><b style="font-size:14px">${t}</b><div class="mute">${x}</div></div>`).join('');
+const privResp=`<div style="background:var(--soft);border-radius:10px;padding:10px 12px"><div class="small">Responsável</div><div style="font-weight:600;font-size:14px">Luann · contato pelo balão Problemas e sugestões</div></div>`;
+function vPriv(){const adm=window._vagas&&window._vagas[uid]==='1';
+ return header('Privacidade','ajustes')+`<div class="card col"><div class="mute">Resumo de como o app cuida dos seus dados.</div>${privLista()}${privResp}
+ ${adm?'<button class="btn2" data-act="baixarJson">Baixar cópia</button><div class="small">A conta do administrador não pode ser excluída por aqui.</div>':'<div class="grid2"><button class="btn2" data-act="baixarJson">Baixar cópia</button><button class="btn2" data-act="excAbrir" style="color:var(--r)">Excluir minha conta</button></div>'}
+ <div class="small" id="impMsg">${esc(restNote)}</div><div class="small">Atualizado em ${PRIV_DATA}</div></div>`}
+function privAviso(){if(excluindo||privMostrado||cfg.privOk)return;if(authView||lockView||libView||$('#modal').innerHTML){setTimeout(privAviso,2000);return}privMostrado=true;
+ $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Privacidade"><div class="sheet col" style="max-height:88vh;overflow:auto"><b style="font:600 18px 'Space Grotesk',sans-serif">Como o app cuida dos seus dados</b>${privLista()}${privResp}<button class="btn" data-act="privOk">Entendi</button><div class="small" style="text-align:center">Você pode ver isso de novo em Ajustes → Privacidade.</div></div></div>`;
+ $('#modal').onclick=null}
+function excAbrir(){if(window._vagas&&window._vagas[uid]==='1')return;
+ $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Excluir sua conta"><div class="sheet col"><b style="font:600 18px 'Space Grotesk',sans-serif;color:var(--r)">Excluir sua conta</b>
+ <div class="mute">Tudo será apagado na hora e não dá para desfazer: rotas, empresas, abastecimentos, pagamentos e seu login.</div>
+ <div class="banner a" style="flex-direction:column;align-items:flex-start;gap:6px"><span>Quer guardar uma cópia antes?</span><button class="btn2" data-act="baixarJson">Baixar cópia</button></div>
+ <label class="f">Digite sua senha para confirmar<input type="password" id="excSenha" autocomplete="current-password"></label>
+ <button class="btn" id="excBtn" data-act="excConfirmar" style="background:var(--r)">Excluir tudo agora</button>
+ <button class="btn2" data-act="excFechar">Cancelar</button>
+ <div class="small" id="excMsg" role="status"></div></div></div>`;
+ $('#modal').onclick=e=>{if(!excluindo&&e.target.classList.contains('modal'))$('#modal').innerHTML=''}}
+async function excluirConta(){const say=t=>{const m=$('#excMsg');if(m)m.textContent=t};const btn=$('#excBtn');const senha=($('#excSenha')||{}).value||'';
+ const u=firebase.auth().currentUser;if(!u||excluindo)return;
+ if(!senha){say('Digite sua senha.');return}
+ if(window._vagas&&window._vagas[u.uid]==='1'){say('A conta do administrador não pode ser excluída por aqui.');return}
+ if(navigator.onLine===false){say('Sem internet. Conecte e tente de novo.');return}
+ excluindo=true;if(btn)btn.disabled=true;
+ const falhou=t=>{excluindo=false;const b=$('#excBtn');if(b)b.disabled=false;say(t)};
+ try{say('Conferindo a senha…');await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,senha))}
+ catch(e){falhou(e&&['auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(e.code)?'Senha incorreta.':AUTH_ERR[e&&e.code]||'Não deu certo. Tente de novo.');return}
+ clearTimeout(usoT);
+ try{const n=window._vagas&&window._vagas[u.uid];
+  if(n){say('Apagando seus registros…');
+   for(const c of ['rotas','empresas','abast','pagamentos']){const docs=(await base.collection(c).get({source:'server'})).docs;for(let i=0;i<docs.length;i+=400){const bt=db.batch();docs.slice(i,i+400).forEach(d=>bt.delete(d.ref));await bt.commit()}}
+   await base.delete();
+   say('Apagando suas empresas do catálogo…');
+   for(const d of (await db.collection('catalogo').where('criadoPor','==',u.uid).get({source:'server'})).docs){if(!(d.data()||{}).removido)await d.ref.delete()}
+   say('Apagando mensagens e registro de uso…');
+   for(const d of (await db.collection('feedback').where('uid','==',u.uid).get({source:'server'})).docs)await d.ref.delete();
+   await db.doc('stats/'+u.uid).delete();
+   await db.doc('vagas/'+n).delete();delete window._vagas[u.uid]}
+  say('Apagando seu login…');await u.delete()}
+ catch(e){falhou('A exclusão parou no meio. Confira a internet e toque de novo para terminar.');return}
+ try{localStorage.clear()}catch(e){}try{await db.terminate();await db.clearPersistence()}catch(e){}
+ $('#modal').onclick=null;
+ $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="sheet col" style="text-align:center"><b style="font:600 18px 'Space Grotesk',sans-serif">Conta excluída</b><div class="mute">Seus dados foram apagados.</div><button class="btn" data-act="excFim">Fechar</button></div></div>`}
 // ---------- ROUTING
 function route(){const h=(location.hash||'#inicio').slice(1);
  if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(!window._catOk)loadCatalogo();if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,_passo:'nf',forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
- else{view=['inicio','rota','rotas','empresas','ajustes','abastecimento','analises','pagamentos',...(window._admin?['admin']:[])].includes(h)?h:'inicio';if(view==='admin')admLoad();if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
+ else{view=['inicio','rota','rotas','empresas','ajustes','privacidade','abastecimento','analises','pagamentos',...(window._admin?['admin']:[])].includes(h)?h:'inicio';if(view==='admin')admLoad();if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
  openInfo.clear();menuOpen=false;maisOpen='';uso('telas',view);if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 // ---------- EVENTS
@@ -787,6 +841,11 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='anMais'){anMais=!anMais;render();return}
  if(a==='importar'){importar();return}
  if(a==='baixarJson'){baixarJson();return}
+ if(a==='excAbrir'){excAbrir();return}
+ if(a==='excConfirmar'){excluirConta();return}
+ if(a==='excFechar'){if(!excluindo)$('#modal').innerHTML='';return}
+ if(a==='excFim'){location.replace(location.pathname);return}
+ if(a==='privOk'){cfg={...cfg,privOk:Date.now()};ls.set('cfg',cfg);$('#modal').innerHTML='';if(base)write(base,{...cfg,tipo:'config'});return}
  if(a==='sair'){confirmar('Sair da conta neste aparelho?',()=>{ls.rm(bioKey());firebase.auth().signOut().then(()=>location.reload())},'Sair');return}
  if(a==='login'||a==='cadastro'||a==='esqueci'){authAct(a);return}
  if(a==='libRecheck'){location.reload();return}
@@ -852,7 +911,7 @@ const rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const bioKey=()=>'bio-'+uid;
 try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
 function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
-function permRetry(){if(dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
+function permRetry(){if(excluindo||dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
 function vAguarda(){const T={esgotado:['Vagas preenchidas','O app está em teste com um número limitado de pessoas, e as vagas estão preenchidas no momento. Sua conta <b>'+esc(userEmail)+'</b> foi criada; fale com quem te passou o app.'],
  pendente:['Aguardando aprovação','Sua conta <b>'+esc(userEmail)+'</b> foi criada e está esperando a liberação do administrador. Avise quem te passou o app e toque em “Verificar de novo” depois.'],
  bloqueado:['Acesso suspenso','O acesso da conta <b>'+esc(userEmail)+'</b> foi suspenso pelo administrador. Fale com quem te passou o app.']}[libView]||['Vagas preenchidas',''];
@@ -953,7 +1012,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 function startData(fs,id){db=fs;uid=id;
  base=db.doc('data/users/'+uid+'/app');
  USO.abertura=1;setTimeout(usoFlush,5000);const timer=setTimeout(()=>{if(!loaded.e||!loaded.r){offline=true;render()}},10000);setTimeout(()=>{if(!window._catOk)loadCatalogo()},4000);
- base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}},()=>{});
+ base.onSnapshot(s=>{if(s.exists){const d=s.data();cfg={...cfg,...d}}if(!s.metadata.fromCache&&!cfg.privOk&&!privMostrado)setTimeout(privAviso,1500)},()=>{});
  base.collection('pagamentos').onSnapshot(s=>{pags={};s.docs.forEach(d=>{const x=d.data();if(x&&x.id)pags[x.id]=x});if(['inicio','pagamentos'].includes(view))render()},()=>{});
  base.collection('empresas').onSnapshot(s=>{empresas=s.docs.map(d=>d.data()).filter(e=>e&&e.id).sort((a,b)=>a.nome.localeCompare(b.nome));if(!catSemeado&&!window._catPed&&!s.metadata.fromCache){window._catPed=true;setTimeout(loadCatalogo,500)}loaded.e=true;if(!s.metadata.fromCache){offline=false}if(loaded.r)clearTimeout(timer);if(view!=='empresa'&&!(view==='rota'&&(cur||startForm)&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()},e=>{dbErr=e&&e.code;offline=true;permRetry();render()});
  base.collection('abast').onSnapshot(s=>{abast=s.docs.map(d=>d.data()).filter(x=>x&&x.id);if(view!=='abastecimento'||!document.activeElement||document.activeElement.tagName!=='INPUT')render()},()=>{});

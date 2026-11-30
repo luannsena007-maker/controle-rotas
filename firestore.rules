@@ -48,7 +48,10 @@ service cloud.firestore {
       allow update: if confirmado() && admin() && n != '1'
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
                     && request.resource.data.status in ['ativo', 'pendente', 'bloqueado'];
-      allow delete: if confirmado() && admin() && n != '1';
+      // O administrador libera as vagas 2 e 3; cada pessoa pode apagar a própria vaga ao excluir a conta
+      // (a vaga 1, do administrador, nunca é apagada por aqui).
+      allow delete: if confirmado() && n != '1'
+                    && (admin() || resource.data.uid == request.auth.uid);
     }
 
     // Cada pessoa só acessa os próprios dados: e-mail confirmado e vaga liberada.
@@ -111,7 +114,8 @@ service cloud.firestore {
                     && request.resource.data.get('telas', {}) is map && request.resource.data.get('telas', {}).size() <= 30
                     && request.resource.data.get('acoes', {}) is map && request.resource.data.get('acoes', {}).size() <= 30
                     && request.resource.data.get('catUsados', {}) is map && request.resource.data.get('catUsados', {}).size() <= 300;
-      allow delete: if false;
+      // Ao excluir a conta, cada pessoa apaga as próprias estatísticas.
+      allow delete: if confirmado() && request.auth.uid == userId;
     }
 
     // Mensagens da Capi (problemas e sugestões). Quem tem vaga liberada envia; só o administrador lê,
@@ -129,7 +133,8 @@ service cloud.firestore {
                     && request.resource.data.ua is string && request.resource.data.ua.size() <= 200
                     && request.resource.data.criadoEm == request.time
                     && request.resource.data.status == 'novo';
-      allow read, delete: if confirmado() && admin();
+      // O administrador lê e apaga todas; cada pessoa lê e apaga só as próprias (ao excluir a conta).
+      allow read, delete: if confirmado() && (admin() || resource.data.uid == request.auth.uid);
       allow update: if confirmado() && admin()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
                     && request.resource.data.status in ['novo', 'resolvido'];
