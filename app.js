@@ -40,7 +40,7 @@ empSalva:'O que você digita nas rotas (estação, horário de bloco, região no
 blocosH:'Na rota você escolhe o bloco e o app calcula: horas × valor da hora. Sem bloco, conta as horas trabalhadas.',
 regTipo:'Fixa: já vem preenchida no “Saí carregado”. Aleatória: você digita na rota e as novas ficam salvas aqui.',
 meta:'Lucro é o que sobra depois do combustível. O período escolhido aparece em destaque na tela inicial.',
-backup:'Um arquivo com tudo: empresas, rotas, combustível e pagamentos. Use “Restaurar” para trazer seus dados para outro aparelho. “Enviar backup” abre o compartilhar do celular para mandar para o seu e-mail, WhatsApp ou Drive.',
+backup:'Um arquivo com tudo: empresas, rotas, combustível e pagamentos. Use “Restaurar” para trazer seus dados para outro aparelho. “Enviar backup”: mande para o seu e-mail e guarde o arquivo .txt do jeito que chegou, sem abrir nem converter.',
 tentativa:'Se a empresa permite nova tentativa de entrega em outro dia, não conte esses pacotes como devolvidos nem nos carregados deste dia: corrija o “Pct. carreg.” e registre uma nova rota no dia seguinte.',
 fonte:'',
 admVagas:'Quem cria uma conta nova entra como “Aguardando aprovação” e não vê nada até você tocar em “Aprovar”. “Bloquear” tira o acesso na hora e guarda os dados da pessoa. “Liberar vaga” tira a pessoa e deixa a vaga livre para outra conta.',
@@ -850,7 +850,9 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='anMais'){anMais=!anMais;render();return}
  if(a==='importar'){importar();return}
  if(a==='baixarJson'){baixarJson();return}
- if(a==='enviarJson'){enviarJson();return}
+ if(a==='enviarJson'){envAbrir();return}
+ if(a==='envOk'){$('#modal').innerHTML='';enviarJson();return}
+ if(a==='envFechar'){$('#modal').innerHTML='';return}
  if(a==='excAbrir'){excAbrir();return}
  if(a==='excConfirmar'){excluirConta();return}
  if(a==='excFechar'){if(!excluindo)$('#modal').innerHTML='';return}
@@ -986,6 +988,7 @@ async function verifAct(a){const au=firebase.auth(),u=au.currentUser;if(!u){auth
  authBusy=false;render()}
 function backupBlob(){const d={app:'controle-rotas',versao:1,exportado:new Date().toISOString(),config:cfg,empresas,rotas,abast,pagamentos:Object.values(pags)};return new Blob([JSON.stringify(d)],{type:'application/json'})}
 function backupNota(){restNote='Backup com '+rotas.length+' rotas, '+empresas.length+' empresas, '+abast.length+' abastecimentos.';const m=$('#impMsg');if(m)m.textContent=restNote}
+function envAbrir(){$('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Enviar backup"><div class="sheet col"><b style="font:600 18px 'Space Grotesk',sans-serif">Enviar backup</b><div class="row" style="gap:10px;align-items:flex-start"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><div style="font-size:14px">Envie para o <b>seu e-mail</b>. Assim o backup fica guardado mesmo se você trocar de celular.</div></div><div class="row" style="gap:10px;align-items:flex-start"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><div style="font-size:14px">Guarde o arquivo <b>.txt do jeito que chegou</b>. Não precisa abrir: o conteúdo é feito para o app ler.</div></div><div class="row" style="gap:10px;align-items:flex-start"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><div style="font-size:14px">Para usar, baixe o arquivo e toque em Conta → Restaurar. Se ele for convertido em PDF ou documento, não vai funcionar.</div></div><button class="btn" data-act="envOk">Escolher onde enviar</button><button class="link" data-act="envFechar" style="align-self:center">Cancelar</button></div></div>`}
 async function enviarJson(){let f;try{f=new File([backupBlob()],'rotas-backup-'+hoje()+'.txt',{type:'text/plain'})}catch(e){baixarJson();return}
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Backup do Controle de Rotas'});backupNota()}catch(e){if(e&&e.name!=='AbortError')baixarJson()}return}
  baixarJson();restNote='Este aparelho não abre o compartilhar. O backup foi baixado: '+restNote.replace('Arquivo baixado: ','');const m=$('#impMsg');if(m)m.textContent=restNote}
