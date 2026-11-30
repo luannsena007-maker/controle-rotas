@@ -40,8 +40,7 @@ empSalva:'O que você digita nas rotas (estação, horário de bloco, região no
 blocosH:'Na rota você escolhe o bloco e o app calcula: horas × valor da hora. Sem bloco, conta as horas trabalhadas.',
 regTipo:'Fixa: já vem preenchida no “Saí carregado”. Aleatória: você digita na rota e as novas ficam salvas aqui.',
 meta:'Lucro é o que sobra depois do combustível. O período escolhido aparece em destaque na tela inicial.',
-backup:'Baixa um arquivo com tudo (empresas, rotas, combustível e pagamentos). Para trazer dados de outro aparelho ou da versão antiga, use “Restaurar”.',
-csv:'Copia todas as rotas e empresas em formato de planilha (CSV) para colar onde quiser.',
+backup:'Um arquivo com tudo: empresas, rotas, combustível e pagamentos. Use “Restaurar” para trazer seus dados para outro aparelho. “Enviar backup” abre o compartilhar do celular para mandar para o seu e-mail, WhatsApp ou Drive.',
 tentativa:'Se a empresa permite nova tentativa de entrega em outro dia, não conte esses pacotes como devolvidos nem nos carregados deste dia: corrija o “Pct. carreg.” e registre uma nova rota no dia seguinte.',
 fonte:'',
 admVagas:'Quem cria uma conta nova entra como “Aguardando aprovação” e não vê nada até você tocar em “Aprovar”. “Bloquear” tira o acesso na hora e guarda os dados da pessoa. “Liberar vaga” tira a pessoa e deixa a vaga livre para outra conta.',
@@ -200,7 +199,7 @@ function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSem
 let rendUlt='';
 function render(){{const p=document.getElementById('infoPop');if(p)p.remove()}{const k=view+'|'+location.hash;document.body.classList.toggle('fixo',k===rendUlt);rendUlt=k}setTimeout(capiBtn,0);
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===(['rota','abastecimento'].includes(view)?view:'inicio')));
- const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes,privacidade:vPriv,admin:vAdmin}[view]||vInicio;
+ const v=!authReady?vSplash:libView?vAguarda:lockView?vLock:authView?vLogin:{analises:vAnal,pagamentos:vPag,abastecimento:vAbast,inicio:vInicio,rota:vRota,rotas:vRotas,empresas:vEmpresas,empresa:vEmpresa,ajustes:vAjustes,conta:vConta,privacidade:vPriv,admin:vAdmin}[view]||vInicio;
  {const t=document.getElementById('tabs');if(t)t.style.display=(!authReady||authView||lockView||libView)?'none':''}
  $('#app').innerHTML=v();}
 function paintSave(){const el=$('#savestate');if(el)el.innerHTML=saveErr?`<span class="err">${esc(saveErr)}</span>`:(savedAt?`<span class="saved">✓ Salvo automaticamente às ${esc(savedAt)}</span>`:'')}
@@ -242,7 +241,7 @@ function vInicio(){
  const pct=meta>0?Math.max(0,Math.min(1,T.luc/meta)):0;
  return`<div style="position:relative"><div class="row"><div style="flex:1"><div class="mute" style="text-transform:capitalize">${esc(dia)}</div><h1>Controle de rotas</h1></div>
  ${(admPendLoad(),'')}<button class="btn2" data-act="menu" aria-label="Abrir menu${admPend()?', '+admPend()+' pendências no modo administrador':''}" aria-expanded="${menuOpen}" style="width:44px;display:flex;align-items:center;justify-content:center;position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${admPend()?`<span aria-hidden="true" style="position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#E24B4A;color:#fff;font:600 12px/16px system-ui;text-align:center;border:2px solid var(--bg)">${admPend()>9?'9+':admPend()}</span>`:''}</button></div>
- ${menuOpen?`<div data-act="menu" aria-hidden="true" style="position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.25)"></div><div class="card list" style="padding:2px 14px;position:absolute;right:0;top:48px;width:min(260px,100%);z-index:15;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:none">${[['empresas','Empresas'],['analises','Análises'],['pagamentos','Pagamentos'],['ajustes','Ajustes e meta'],...(window._admin?[['admin','Modo administrador']]:[])].map(([h,l])=>`<a href="#${h}" class="it" style="text-decoration:none;color:var(--ink);font-weight:600;min-height:44px">${l}<span style="flex:1"></span>${h==='admin'&&admPend()?`<span style="min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#E24B4A;color:#fff;font:600 12px/20px system-ui;text-align:center;margin-right:6px">${admPend()}</span>`:''}<span style="color:var(--mute)">›</span></a>`).join('')}</div>`:''}</div>
+ ${menuOpen?`<div data-act="menu" aria-hidden="true" style="position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.25)"></div><div class="card list" style="padding:2px 14px;position:absolute;right:0;top:48px;width:min(260px,100%);z-index:15;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:none">${[['empresas','Empresas'],['analises','Análises'],['pagamentos','Pagamentos'],['ajustes','Ajustes'],['conta','Conta'],...(window._admin?[['admin','Modo administrador']]:[])].map(([h,l])=>`<a href="#${h}" class="it" style="text-decoration:none;color:var(--ink);font-weight:600;min-height:44px">${l}<span style="flex:1"></span>${h==='admin'&&admPend()?`<span style="min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#E24B4A;color:#fff;font:600 12px/20px system-ui;text-align:center;margin-right:6px">${admPend()}</span>`:''}<span style="color:var(--mute)">›</span></a>`).join('')}</div>`:''}</div>
  ${notice()}${loadingHtml()}
  ${aberta?`<a href="#rota" class="banner g" style="margin-top:12px"><span style="width:8px;height:8px;border-radius:4px;background:var(--g)"></span><span style="flex:1">Rota ${esc(aberta.empresaNome)} em andamento${prox?' · próxima: '+esc(prox[1]):''}</span><b>Continuar</b></a>`:''}
  <div class="card"><div class="row"><span class="mute">Lucro ${PER[pMain][1]}</span>${info('lucro','lucro')}<span style="flex:1"></span>${meta>0?`<span class="small">meta ${brl(meta)}</span>`:''}</div>${tip('lucro')}
@@ -346,7 +345,7 @@ function admPend(){if(!window._admin)return 0;const fbN=ADM.fb?ADM.fb.filter(f=>
 function admPendLoad(){if(!db||!window._admin||Date.now()-admPendT<60000)return;admPendT=Date.now();db.collection('feedback').where('status','==','novo').limit(50).get().then(s=>{admFbNovos=s.size;if(!ADM.fb)render()}).catch(()=>{});admVagas()}
 setInterval(()=>{admPendT=0;admPendLoad()},300000);
 function admLoad(){if(!db||!window._admin)return;db.collection('feedback').orderBy('criadoEm','desc').limit(100).get().then(s=>{ADM.fb=s.docs.map(d=>({...d.data(),_id:d.id}));if(view==='admin')render()}).catch(()=>{ADM.fb=ADM.fb||[]});loadCatalogo();admVagas();db.collection('stats').get().then(s=>{ADM.stats=s.docs.map(d=>({...d.data(),_id:d.id}));ADM.err='';if(view==='admin')render()}).catch(e=>{ADM.err='Não consegui ler as estatísticas. Confira se as regras novas do Firebase foram publicadas.';if(view==='admin')render()})}
-const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',privacidade:'Privacidade',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
+const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',conta:'Conta',privacidade:'Privacidade',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
 const ACAO_TXT={rotaConcluida:'Rotas concluídas',pagamentoRecebido:'Pagamentos marcados',abastecimento:'Abastecimentos salvos',pausa:'Pausas usadas',juntar:'Rotas juntadas'};
 function vAdmin(){if(!window._admin)return vInicio();const st=ADM.stats||[];const vg=window._vagas||{};
  const soma=g=>{const o={};st.forEach(u=>Object.entries(u[g]||{}).forEach(([k,v])=>{if(k!=='admin')o[k]=(o[k]||0)+(+v||0)}));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
@@ -610,12 +609,14 @@ function vAjustes(){return header('Ajustes','inicio')+`<div class="card col"><b>
  <div class="grid2"><label class="f">Consumo médio (km/l)<input inputmode="decimal" id="cfgCons" value="${esc(cfg.consumo)}"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" id="cfgPreco" value="${esc(cfg.preco)}"></label></div>
  <div class="small">Custo por km: ${brl(dec(cfg.preco)/dec(cfg.consumo))}. Usado só enquanto não houver abastecimentos registrados na aba Combustível.</div>
  <button class="btn" data-act="salvarCfg">Salvar</button><div id="cfgMsg" class="saved"></div></div>
- <div class="card col" id="impBox"><div class="row" style="gap:6px"><b>Cópia completa (backup)</b>${info('backup','cópia completa')}</div>
- <div class="row" style="gap:8px"><button class="btn2" data-act="baixarJson" style="flex:1">Baixar cópia</button><label class="btn2" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurar<input type="file" id="restFile" accept=".json,application/json" style="display:none"></label></div><div class="small" id="impMsg">${esc(restNote)}</div></div>
- <div class="card col"><div class="row" style="gap:6px"><b>Cópia de segurança</b>${info('csv','cópia em planilha')}</div><button class="btn2" data-act="exportar">Copiar rotas (CSV)</button><div id="expMsg" class="small"></div></div>
- <a href="#privacidade" class="card row" style="text-decoration:none;color:var(--ink)"><div style="flex:1"><b>Privacidade</b><div class="small">O que o app guarda, quem vê e como excluir sua conta.</div></div><span style="color:var(--mute)">›</span></a>
+`}
+function vConta(){return header('Conta','inicio')+`<div class="card row" style="gap:12px"><div style="width:40px;height:40px;border-radius:50%;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><div style="min-width:0"><div class="small">Conectado como</div><div style="overflow-wrap:anywhere">${esc(userEmail||'')}</div></div></div>
  <div class="card col"><b>Entrar com a digital</b>${bioOk?(ls.get(bioKey())?`<div class="small">Ativada neste aparelho: ao abrir o app (ou voltar depois de 3 minutos fora), ele pede a digital.</div><button class="btn2" data-act="bioDesativar">Desativar neste aparelho</button>`:`<div class="small">Use a digital (ou o desbloqueio do celular) para abrir o app, sem digitar a senha. Vale só para este aparelho.</div><button class="btn2" data-act="bioAtivar">Ativar digital neste aparelho</button>`):`<div class="small">Este aparelho ou navegador não tem leitor de digital disponível.</div>`}<div class="small">${esc(bioNote)}</div></div>
- <div class="card col"><b>Conta</b><div class="small">Conectado como ${esc(userEmail||'')}</div><button class="btn2" data-act="sair">Sair da conta</button></div>`}
+ <div class="card col" id="impBox"><div class="row" style="gap:6px"><b style="flex:1">Backup</b>${info('backup','backup')}</div>
+ <div class="row" style="gap:8px"><button class="btn2" data-act="baixarJson" style="flex:1">Baixar backup</button><label class="btn2" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurar<input type="file" id="restFile" accept=".json,application/json" style="display:none"></label></div>
+ <button class="btn2" data-act="enviarJson">Enviar backup</button><div class="small" id="impMsg">${esc(restNote)}</div></div>
+ <a href="#privacidade" class="card row" style="text-decoration:none;color:var(--ink)"><div style="flex:1"><b>Privacidade</b><div class="small">O que o app guarda, quem vê e como excluir sua conta.</div></div><span style="color:var(--mute)">›</span></a>
+ <button class="btn2" data-act="sair" style="width:100%;margin-top:20px;color:var(--r)">Sair da conta</button>`}
 // ---------- PRIVACIDADE (LGPD)
 const PRIV_ITENS=[
  ['O que fica guardado','Seu e-mail, empresas, rotas (km, horários, pacotes, regiões), abastecimentos e pagamentos.'],
@@ -630,7 +631,7 @@ const PRIV_DATA='29/11/2026';
 const privLista=()=>PRIV_ITENS.map(([t,x])=>`<div><b style="font-size:14px">${t}</b><div class="mute">${x}</div></div>`).join('');
 const privResp=`<div style="background:var(--soft);border-radius:10px;padding:10px 12px"><div class="small">Responsável</div><div style="font-weight:600;font-size:14px">Luann · contato pelo balão Problemas e sugestões</div></div>`;
 function vPriv(){const adm=window._vagas&&window._vagas[uid]==='1';
- return header('Privacidade','ajustes')+`<div class="card col"><div class="mute">Resumo de como o app cuida dos seus dados.</div>${privLista()}${privResp}
+ return header('Privacidade','conta')+`<div class="card col"><div class="mute">Resumo de como o app cuida dos seus dados.</div>${privLista()}${privResp}
  ${adm?'<button class="btn2" data-act="baixarJson">Baixar cópia</button><div class="small">A conta do administrador não pode ser excluída por aqui.</div>':'<div class="grid2"><button class="btn2" data-act="baixarJson">Baixar cópia</button><button class="btn2" data-act="excAbrir" style="color:var(--r)">Excluir minha conta</button></div>'}
  <div class="small" id="impMsg">${esc(restNote)}</div><div class="small">Atualizado em ${PRIV_DATA}</div></div>`}
 let privChecando=false;
@@ -676,7 +677,7 @@ async function excluirConta(){const say=t=>{const m=$('#excMsg');if(m)m.textCont
 // ---------- ROUTING
 function route(){const h=(location.hash||'#inicio').slice(1);
  if(h.startsWith('empresa-')){view='empresa';const id=h.slice(8);if(!window._catOk)loadCatalogo();if(id==='nova'){if(!E||!E._novo)E={id:uidGen(),_novo:true,_passo:'nf',forma:'',regiaoTipo:'aleatoria',regioes:[],estacoes:[],horarios:[],feriados:[]}}else{const e=getEmp(id);E=e?JSON.parse(JSON.stringify(e)):null}calSel=new Set()}
- else{view=['inicio','rota','rotas','empresas','ajustes','privacidade','abastecimento','analises','pagamentos',...(window._admin?['admin']:[])].includes(h)?h:'inicio';if(view==='admin')admLoad();if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
+ else{view=['inicio','rota','rotas','empresas','ajustes','conta','privacidade','abastecimento','analises','pagamentos',...(window._admin?['admin']:[])].includes(h)?h:'inicio';if(view==='admin')admLoad();if(view!=='rota'||(cur&&cur.status==='fechada'&&h==='rota'&&!cur._ver)){}if(view!=='rota'&&cur&&cur.status==='fechada')cur=null}
  openInfo.clear();menuOpen=false;maisOpen='';uso('telas',view);if(view!=='rota'&&cur&&cur.status==='rascunho')cur=null;if(view!=='rota')rotaHome=false;if(view!=='inicio')swap=false;render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 // ---------- EVENTS
@@ -849,6 +850,7 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='anMais'){anMais=!anMais;render();return}
  if(a==='importar'){importar();return}
  if(a==='baixarJson'){baixarJson();return}
+ if(a==='enviarJson'){enviarJson();return}
  if(a==='excAbrir'){excAbrir();return}
  if(a==='excConfirmar'){excluirConta();return}
  if(a==='excFechar'){if(!excluindo)$('#modal').innerHTML='';return}
@@ -889,8 +891,6 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='pgPago'){const inp=$('#pgVal');const val=pgConf===b.dataset.id&&inp?inp.value:'';pgConf=null;setPag(b.dataset.id,{pago:true,nfEnviada:true,pagoEm:hoje(),recebido:val});uso('acoes','pagamentoRecebido');setTimeout(catSync,800);return}
  
  if(a==='salvarCfg'){const c=$('#cfgCons').value,p=$('#cfgPreco').value;if(!(dec(c)>0)||!(dec(p)>0)){$('#cfgMsg').textContent='Use números maiores que zero.';return}cfg={...cfg,consumo:c,preco:p};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#cfgMsg').textContent='Salvo.';return}
- if(a==='exportar'){const lin=[['data','empresa','forma','regiao','km_dia','km_rota','tempo_rota','entregues','ganho','auxilio','combustivel','lucro','margem']];rotas.filter(r=>r.status==='fechada').forEach(r=>{const c=calc(r);lin.push([r.data,r.empresaNome,r.forma,r.etapas?.carregado?.regiao||'',c.kmDia,c.kmRota,durTxt(c.tRota),isFinite(c.entregues)?c.entregues:'',fmt2(c.ganho),fmt2(c.aux),fmt2(c.comb),fmt2(c.lucro),isFinite(c.margem)?Math.round(c.margem*100)+'%':''])});
-  const csv=lin.map(l=>l.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(';')).join('\n');try{await navigator.clipboard.writeText(csv);$('#expMsg').textContent='Copiado: '+(lin.length-1)+' rotas.'}catch(e){$('#expMsg').textContent='Não consegui copiar automaticamente neste aparelho.'}return}
 });
 function passRes(){const el=$('#passRes');if(el&&cur&&cur.passada)el.innerHTML=resumoHtml(calc(cur)).replace(/<button[\s\S]*?<\/button>/,'')}
 function regSalvar(){const emp=getEmp(cur.empresaId);const rg=(cur.etapas.carregado?.regiao||'').trim();if(!rg||!emp)return;const e2=JSON.parse(JSON.stringify(emp));
@@ -917,7 +917,7 @@ const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').
 const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
 const rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const bioKey=()=>'bio-'+uid;
-try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='ajustes'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
+try{if(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{bioOk=v;if(view==='conta'&&!authView&&!lockView)render()}).catch(()=>{})}catch(e){}
 function vSplash(){return`<div class="col" style="gap:10px;padding-top:60px;align-items:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div><div class="small">Abrindo…</div></div>`}
 function permRetry(){if(excluindo||dbErr!=='permission-denied')return;let r=null;try{r=sessionStorage.getItem('permRetry')}catch(e){}if(r)return;try{sessionStorage.setItem('permRetry','1')}catch(e){}const u=firebase.auth().currentUser;if(u)u.reload().then(()=>u.getIdToken(true)).then(()=>location.reload()).catch(()=>{})}
 function vAguarda(){const T={esgotado:['Vagas preenchidas','O app está em teste com um número limitado de pessoas, e as vagas estão preenchidas no momento. Sua conta <b>'+esc(userEmail)+'</b> foi criada; fale com quem te passou o app.'],
@@ -984,8 +984,12 @@ async function verifAct(a){const au=firebase.auth(),u=au.currentUser;if(!u){auth
   else{await u.reload();const u2=au.currentUser;if(u2&&u2.emailVerified){await u2.getIdToken(true);authBusy=false;authMsg='';entrar(u2);return}authMsg='Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.'}}
  catch(e){authMsg=e&&e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Não deu certo. Tente de novo.'}
  authBusy=false;render()}
-function baixarJson(){const d={app:'controle-rotas',versao:1,exportado:new Date().toISOString(),config:cfg,empresas,rotas,abast,pagamentos:Object.values(pags)};
- const b=new Blob([JSON.stringify(d)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rotas-backup-'+hoje()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+function backupBlob(){const d={app:'controle-rotas',versao:1,exportado:new Date().toISOString(),config:cfg,empresas,rotas,abast,pagamentos:Object.values(pags)};return new Blob([JSON.stringify(d)],{type:'application/json'})}
+function backupNota(){restNote='Backup com '+rotas.length+' rotas, '+empresas.length+' empresas, '+abast.length+' abastecimentos.';const m=$('#impMsg');if(m)m.textContent=restNote}
+async function enviarJson(){let f;try{f=new File([backupBlob()],'rotas-backup-'+hoje()+'.json',{type:'application/json'})}catch(e){baixarJson();return}
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Backup do Controle de Rotas'});backupNota()}catch(e){if(e&&e.name!=='AbortError')baixarJson()}return}
+ baixarJson();restNote='Este aparelho não abre o compartilhar. O backup foi baixado: '+restNote.replace('Arquivo baixado: ','');const m=$('#impMsg');if(m)m.textContent=restNote}
+function baixarJson(){const b=backupBlob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rotas-backup-'+hoje()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
  restNote='Arquivo baixado: '+rotas.length+' rotas, '+empresas.length+' empresas, '+abast.length+' abastecimentos.';const m=$('#impMsg');if(m)m.textContent=restNote}
 async function restaurar(file){const m=$('#impMsg');const say=t=>{restNote=t;const x=$('#impMsg');if(x)x.textContent=t};
  let d;try{d=JSON.parse(await file.text())}catch(e){say('Arquivo inválido.');return}
