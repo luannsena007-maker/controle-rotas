@@ -135,9 +135,27 @@ service cloud.firestore {
                     && request.resource.data.status == 'novo';
       // O administrador lê e apaga todas; cada pessoa lê e apaga só as próprias (ao excluir a conta).
       allow read, delete: if confirmado() && (admin() || resource.data.uid == request.auth.uid);
+      // O administrador marca como resolvida ou apagada (arquiva), com o que foi feito, e pode reabrir.
       allow update: if confirmado() && admin()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-                    && request.resource.data.status in ['novo', 'resolvido'];
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'tratativa', 'tratadoEm'])
+                    && request.resource.data.status in ['novo', 'resolvido', 'apagado']
+                    && (!('tratativa' in request.resource.data)
+                        || (request.resource.data.tratativa is string && request.resource.data.tratativa.size() <= 500))
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tratadoEm'])
+                        || request.resource.data.tratadoEm == request.time);
+    }
+
+    // Registro anônimo das mensagens tratadas (sem e-mail, uid nem texto): fica mesmo se a conta for excluída.
+    match /feedbackHist/{id} {
+      allow read, delete: if confirmado() && admin();
+      allow create, update: if confirmado() && admin()
+                    && request.resource.data.keys().hasOnly(['tipo', 'tela', 'chegouEm', 'tratadoEm', 'status', 'tratativa'])
+                    && request.resource.data.tipo in ['problema', 'sugestao']
+                    && request.resource.data.tela is string && request.resource.data.tela.size() <= 40
+                    && request.resource.data.chegouEm is timestamp
+                    && request.resource.data.tratadoEm == request.time
+                    && request.resource.data.status in ['resolvido', 'apagado']
+                    && request.resource.data.tratativa is string && request.resource.data.tratativa.size() <= 500;
     }
 
     match /{document=**} {
