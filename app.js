@@ -22,6 +22,7 @@ const INFO={
 pctc:'Pct. carreg. = pacotes carregados na saída da base.',
 pctd:'Pct. dev. = pacotes devolvidos: os que voltaram sem entregar.',
 colar:'Opcional. O Claude lê a mensagem que a transportadora mandou e preenche só o que encontrar; o que não estiver na mensagem fica em branco para você completar. Confira antes de salvar.',
+aux:'Ajuda de combustível que a empresa paga além do valor da rota. Se for por km: ao marcar o pagamento como Pago, digite o valor que caiu. O app aprende quanto a empresa paga por km rodado e ajusta as próximas estimativas.',
 fer:'Marque os feriados que esta empresa paga com valor diferente, para o cálculo sair certo.',
 forma:'Como a empresa paga você: por pacote entregue, por hora trabalhada ou por bloco com valor fechado.',
 lucro:'Lucro = ganho + auxílio − combustível do dia inteiro (casa até casa).',
@@ -649,8 +650,8 @@ function vEmpresa(){
  ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="row small" style="gap:6px">Blocos de horas mais usados ${info('blocosH','blocos de horas')}</div>${chipList('horasBlocos','4','h',true)}</div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações de carregamento (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Pagamento de feriados válidos ${info('fer','feriados')}</span>${tg('feriadosAtivo',!!E.feriadosAtivo)}</div>${tip('fer')}
  ${E.feriadosAtivo?calHtml():''}
- <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px">Auxílio combustível</span>${tg('auxAtivo',!!E.auxAtivo)}</div>
- ${E.auxAtivo?`<div class="seg"><button class="chip ${E.auxTipo!=='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="fixo">Valor fixo</button><button class="chip ${E.auxTipo==='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="km">Por km</button></div>${fi('auxValor',E.auxTipo==='km'?'Valor por km (R$)':'Valor fixo por rota (R$)','inputmode="decimal"')}`:''}</div>
+ <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Auxílio combustível ${info('aux','auxílio combustível')}</span>${tg('auxAtivo',!!E.auxAtivo)}</div>${tip('aux')}
+ ${E.auxAtivo?`<div class="seg"><button class="chip ${E.auxTipo!=='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="fixo">Valor fixo</button><button class="chip ${E.auxTipo==='km'?'on':''}" data-act="xset" data-k="auxTipo" data-v="km">Por km</button></div>${fi('auxValor',E.auxTipo==='km'?'Valor por km (R$)':'Valor fixo por rota (R$)','inputmode="decimal"')}${E.auxTipo==='km'&&E.auxAprendido?`<div class="small">Aprendido no pagamento de ${esc(dataBR(E.auxAprendido.em).slice(0,5))}.</div>`:''}`:''}</div>
  <div class="card col"><div class="row" style="gap:6px"><h2 style="margin:0;flex:1">Pagamento</h2>${info('pag','pagamento')}</div>${tip('pag')}
  <div class="small">Como você recebe desta empresa?</div>
  <div class="seg">${[['diario','Todo dia'],['semanal','Toda semana'],['quinzenal','A cada 15 dias'],['mensal','Todo mês']].map(([v,l])=>`<button class="chip ${E.ciclo===v?'on':''}" data-act="xset" data-k="ciclo" data-v="${v}" style="padding:0 4px;font-size:12px">${l}</button>`).join('')}</div>
