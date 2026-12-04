@@ -431,23 +431,31 @@ function ofStats(empId){const fe=rotas.filter(r=>r.status==='fechada'&&r.data);c
  const avg=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>isFinite(x)&&x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN};
  const ok=all.filter(x=>isFinite(x.h)&&x.h>0&&isFinite(x.c.lucro));const sh=ok.reduce((a,x)=>a+x.h,0);const med=sh>0?ok.reduce((a,x)=>a+x.c.lucro,0)/sh:NaN;
  const pk=emp.filter(x=>isFinite(x.h)&&x.c.entregues>0);const hPac=pk.length?pk.reduce((a,x)=>a+x.h,0)/pk.reduce((a,x)=>a+x.c.entregues,0):NaN;
- const ex=emp.filter(x=>x.r.forma==='bloco').map(x=>{const e=x.r.etapas||{};const t=(durMin(e.casa?.hora,e.retorno?.hora)-(x.c.pzMin||0))/60,b=durMin(x.r.bloco?.inicio,x.r.bloco?.fim)/60;return t>0&&t<20&&b>0?t-b:NaN}).filter(v=>isFinite(v)&&v>=0&&v<4);const extra=ex.length?ex.reduce((a,b)=>a+b,0)/ex.length:0;
+ const bl=emp.filter(x=>x.r.forma==='bloco').map(x=>{const e=x.r.etapas||{},pz=x.c.pzMin||0;const b=durMin(x.r.bloco?.inicio,x.r.bloco?.fim)/60;
+  const w=(durMin(e.base?.hora||e.carregado?.hora,e.ultima?.hora)-pz)/60,t=(durMin(e.casa?.hora,e.retorno?.hora)-pz)/60;
+  return{b,w:b>0&&w>0&&w/b>=0.3&&w/b<=1.5?w:NaN,t:b>0&&t>0&&t<20?t:NaN}}).filter(x=>x.b>0);
+ const mean=a=>a.length?a.reduce((p,q)=>p+q,0)/a.length:NaN;
+ const rW=mean(bl.filter(x=>isFinite(x.w)).map(x=>x.w/x.b));const desl=mean(bl.filter(x=>isFinite(x.w)&&isFinite(x.t)&&x.t>=x.w&&x.t-x.w<3).map(x=>x.t-x.w));
+ const rT=mean(bl.filter(x=>isFinite(x.t)).map(x=>x.t/x.b));const ex0=mean(bl.filter(x=>isFinite(x.t)&&x.t>=x.b&&x.t-x.b<4).map(x=>x.t-x.b));
+ const blocoH=hb=>{if(isFinite(rW)){const d=isFinite(desl)?desl:(isFinite(rT)?Math.max(0,rT-rW)*hb:0);return{h:hb*rW+d,txt:fmt1(hb*rW)+' h de entrega ('+Math.round(rW*100)+'% do bloco, pelo seu histórico) + '+fmt1(d)+' h de deslocamento'}}
+  if(isFinite(rT))return{h:hb*rT,txt:fmt1(hb*rT)+' h de casa até voltar (média das suas rotas)'};
+  if(isFinite(ex0))return{h:hb+ex0,txt:fmt1(hb)+' h de bloco + '+fmt1(ex0)+' h de deslocamento (média)'};return{h:hb,txt:fmt1(hb)+' h de bloco'}};
  const proprio=emp.length>0;const kmMed=proprio&&isFinite(avg(emp,'km'))?avg(emp,'km'):avg(all,'km');
- return{med,kmMed,hMed:proprio?avg(emp,'h'):avg(all,'h'),hPac,proprio,extra,n:all.length}}
+ return{med,kmMed,hMed:proprio?avg(emp,'h'):avg(all,'h'),hPac,proprio,blocoH,n:all.length}}
 function ofCalc(){const emp=getEmp(OF.empId);if(!emp)return null;const st=ofStats(emp.id);const fu=fuelAt(hoje());const ck=fu.preco/fu.consumo;
  let gan=NaN,h=NaN,hEst=false,vu=valorDia(emp,hoje());if(!isFinite(vu))vu=dec(OF.vu);
- if(emp.forma==='bloco'){gan=dec(OF.v);h=OF.h+(st.extra||0)}
+ let hTxt='';if(emp.forma==='bloco'){gan=dec(OF.v);const bh=st.blocoH(OF.h);h=bh.h;hTxt=bh.txt}
  else if(emp.forma==='pacote'){const p=num(OF.p);gan=p*vu;h=p>0&&isFinite(st.hPac)?p*st.hPac:st.hMed;hEst=true}
  else{h=dec(OF.hr);gan=h*vu}
  let aux=0;if(emp.auxAtivo){const av=dec(emp.auxValor);aux=emp.auxTipo==='km'?(isFinite(st.kmMed)?st.kmMed:0)*(av||0):(av||0)}
- const g=isFinite(st.kmMed)&&isFinite(ck)?st.kmMed*ck:0;const l=(isFinite(gan)?gan:0)+aux-g;return{emp,st,ck,gan,aux,g,h,hEst,l,lh:h>0?l/h:NaN,vu}}
+ const g=isFinite(st.kmMed)&&isFinite(ck)?st.kmMed*ck:0;const l=(isFinite(gan)?gan:0)+aux-g;return{emp,st,ck,gan,aux,g,h,hEst,l,lh:h>0?l/h:NaN,vu,hTxt}}
 function ofResHtml(){const x=ofCalc();if(!x)return'';const{st}=x;let bg,c,t;
  if(!(x.gan>0)||!(x.h>0)){bg='var(--bg)';c='var(--mute)';t='Preencha a oferta.'}
  else if(!isFinite(st.med)){bg='var(--bg)';c='var(--ink)';t='Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h). Registre mais rotas para comparar com a sua média.'}
  else if(x.lh>=st.med*1.1){bg='var(--gbg)';c='var(--g2)';t='<b>Vale a pena.</b> Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h), acima da sua média.'}
  else if(x.lh>=st.med*0.9){bg='#FFF4DC';c='#7A5200';t='<b>Na média.</b> Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h).'}
  else{bg='#FCE8E6';c='#8C2B22';t='<b>Abaixo da sua média.</b> Sobra '+brl(Math.max(x.l,0))+' ('+brl(Math.max(x.lh,0))+'/h).'}
- const det=x.gan>0&&x.h>0?'Ganho '+brl(x.gan)+(x.aux>0?' + auxílio '+brl(x.aux):'')+' − gasolina '+brl(x.g)+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km em média '+(st.proprio?'nas suas rotas dessa empresa':'nas suas rotas; essa empresa ainda não tem rotas')+')':'')+' · '+(x.emp.forma==='bloco'&&x.st.extra>0.05?fmt1(OF.h)+' h de bloco + '+fmt1(x.st.extra)+' h de deslocamento (média)':fmt1(x.h)+' h'+(x.hEst?' estimadas pelo seu histórico':'')):'';
+ const det=x.gan>0&&x.h>0?'Ganho '+brl(x.gan)+(x.aux>0?' + auxílio '+brl(x.aux):'')+' − gasolina '+brl(x.g)+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km em média '+(st.proprio?'nas suas rotas dessa empresa':'nas suas rotas; essa empresa ainda não tem rotas')+')':'')+' · '+(x.emp.forma==='bloco'?x.hTxt:fmt1(x.h)+' h'+(x.hEst?' estimadas pelo seu histórico':'')):'';
  return`<div style="border-radius:12px;padding:12px;background:${bg};color:${c}">${t}</div><div class="small" style="margin-top:8px">${esc(det)}</div>`}
 function ofSheet(){const x=ofCalc();const emp=x?.emp;const ch=(on,act,v,lb)=>`<button class="chip ${on?'on':''}" data-act="${act}" data-v="${esc(v)}">${esc(lb)}</button>`;let campos='';
  if(emp){if(emp.forma==='bloco')campos=`<div class="grid2"><label class="f">Valor do bloco (R$)<input inputmode="decimal" data-of="v" value="${esc(OF.v)}" placeholder="150,00"></label><div class="col" style="gap:6px"><div class="small">Duração</div><div class="chips sm">${[2,3,3.5,4,5,6].map(h=>ch(OF.h===h,'ofH',h,fmt1(h)+'h')).join('')}</div></div></div>`;
