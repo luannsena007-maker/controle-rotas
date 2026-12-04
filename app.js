@@ -365,7 +365,7 @@ function admPendLoad(){if(!db||!window._admin||Date.now()-admPendT<60000)return;
 setInterval(()=>{admPendT=0;admPendLoad()},300000);
 function admLoad(){if(!db||!window._admin)return;db.collection('feedback').orderBy('criadoEm','desc').limit(100).get().then(s=>{ADM.fb=s.docs.map(d=>({...d.data(),_id:d.id}));if(view==='admin')render()}).catch(()=>{ADM.fb=ADM.fb||[]});loadCatalogo();admVagas();db.collection('stats').get().then(s=>{ADM.stats=s.docs.map(d=>({...d.data(),_id:d.id}));ADM.err='';if(view==='admin')render()}).catch(e=>{ADM.err='Não consegui ler as estatísticas. Confira se as regras novas do Firebase foram publicadas.';if(view==='admin')render()})}
 const TELA_TXT={inicio:'Início',rota:'Rota',rotas:'Histórico de rotas',empresas:'Empresas',empresa:'Cadastro de empresa',ajustes:'Ajustes',conta:'Conta',privacidade:'Privacidade',abastecimento:'Combustível',analises:'Análises',pagamentos:'Pagamentos',admin:'Administrador'};
-const ACAO_TXT={rotaConcluida:'Rotas concluídas',cartaoPeriodo:'Meses anteriores no Início',pagamentoRecebido:'Pagamentos marcados',abastecimento:'Abastecimentos salvos',pausa:'Pausas usadas',juntar:'Rotas juntadas'};
+const ACAO_TXT={rotaConcluida:'Rotas concluídas',valeApena:'Vale a pena esta oferta?',cartaoPeriodo:'Meses anteriores no Início',pagamentoRecebido:'Pagamentos marcados',abastecimento:'Abastecimentos salvos',pausa:'Pausas usadas',juntar:'Rotas juntadas'};
 function vAdmin(){if(!window._admin)return vInicio();const st=ADM.stats||[];const vg=window._vagas||{};
  const soma=g=>{const o={};st.forEach(u=>Object.entries(u[g]||{}).forEach(([k,v])=>{if(k!=='admin')o[k]=(o[k]||0)+(+v||0)}));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
  const barras=(lst,txt)=>{const mx=Math.max(1,...lst.map(x=>x[1]));return lst.length?lst.map(([k,v])=>`<div class="col" style="gap:3px"><div class="row small"><span style="flex:1;color:var(--ink)">${esc(txt[k]||k)}</span><b style="color:var(--ink)">${v}</b></div><div class="bar"><div style="width:${(v/mx*100).toFixed(1)}%;background:var(--g)"></div></div></div>`).join(''):'<p class="mute" style="margin:0">Ainda sem dados.</p>'};
@@ -422,6 +422,42 @@ function vRota(){
  if(!cur){const a=rotas.find(r=>r.status==='aberta');if(a)cur=JSON.parse(JSON.stringify(a))}
  if(cur)return vRotaAberta();
  return vRotaInicio()}
+let OF=null;
+function ofHoras(r,c){const e=r.etapas||{};let h=(durMin(e.casa?.hora,e.retorno?.hora)-(c.pzMin||0))/60;if(isFinite(h)&&h>0&&h<20)return h;
+ if(r.forma==='bloco'){h=durMin(r.bloco?.inicio,r.bloco?.fim)/60;if(isFinite(h)&&h>0)return h}if(dec(r.horasBloco)>0)return dec(r.horasBloco);h=c.tRota/60;return isFinite(h)&&h>0?h:NaN}
+function ofBase(lista){const lim=addDias(hoje(),-60);const rec=lista.filter(r=>r.data>=lim);return rec.length>=3?rec:lista}
+function ofStats(empId){const fe=rotas.filter(r=>r.status==='fechada'&&r.data);const rows=x=>x.map(r=>{const c=calc(r);const km=c.kmDia>0?c.kmDia:(c.kmRota>0?c.kmRota:NaN);return{r,c,km,h:ofHoras(r,c)}});
+ const all=rows(ofBase(fe)),emp=rows(ofBase(fe.filter(r=>r.empresaId===empId)));
+ const avg=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>isFinite(x)&&x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN};
+ const ok=all.filter(x=>isFinite(x.h)&&x.h>0&&isFinite(x.c.lucro));const sh=ok.reduce((a,x)=>a+x.h,0);const med=sh>0?ok.reduce((a,x)=>a+x.c.lucro,0)/sh:NaN;
+ const pk=emp.filter(x=>isFinite(x.h)&&x.c.entregues>0);const hPac=pk.length?pk.reduce((a,x)=>a+x.h,0)/pk.reduce((a,x)=>a+x.c.entregues,0):NaN;
+ const ex=emp.filter(x=>x.r.forma==='bloco').map(x=>{const e=x.r.etapas||{};const t=(durMin(e.casa?.hora,e.retorno?.hora)-(x.c.pzMin||0))/60,b=durMin(x.r.bloco?.inicio,x.r.bloco?.fim)/60;return t>0&&t<20&&b>0?t-b:NaN}).filter(v=>isFinite(v)&&v>=0&&v<4);const extra=ex.length?ex.reduce((a,b)=>a+b,0)/ex.length:0;
+ const proprio=emp.length>0;const kmMed=proprio&&isFinite(avg(emp,'km'))?avg(emp,'km'):avg(all,'km');
+ return{med,kmMed,hMed:proprio?avg(emp,'h'):avg(all,'h'),hPac,proprio,extra,n:all.length}}
+function ofCalc(){const emp=getEmp(OF.empId);if(!emp)return null;const st=ofStats(emp.id);const fu=fuelAt(hoje());const ck=fu.preco/fu.consumo;
+ let gan=NaN,h=NaN,hEst=false,vu=valorDia(emp,hoje());if(!isFinite(vu))vu=dec(OF.vu);
+ if(emp.forma==='bloco'){gan=dec(OF.v);h=OF.h+(st.extra||0)}
+ else if(emp.forma==='pacote'){const p=num(OF.p);gan=p*vu;h=p>0&&isFinite(st.hPac)?p*st.hPac:st.hMed;hEst=true}
+ else{h=dec(OF.hr);gan=h*vu}
+ let aux=0;if(emp.auxAtivo){const av=dec(emp.auxValor);aux=emp.auxTipo==='km'?(isFinite(st.kmMed)?st.kmMed:0)*(av||0):(av||0)}
+ const g=isFinite(st.kmMed)&&isFinite(ck)?st.kmMed*ck:0;const l=(isFinite(gan)?gan:0)+aux-g;return{emp,st,ck,gan,aux,g,h,hEst,l,lh:h>0?l/h:NaN,vu}}
+function ofResHtml(){const x=ofCalc();if(!x)return'';const{st}=x;let bg,c,t;
+ if(!(x.gan>0)||!(x.h>0)){bg='var(--bg)';c='var(--mute)';t='Preencha a oferta.'}
+ else if(!isFinite(st.med)){bg='var(--bg)';c='var(--ink)';t='Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h). Registre mais rotas para comparar com a sua média.'}
+ else if(x.lh>=st.med*1.1){bg='var(--gbg)';c='var(--g2)';t='<b>Vale a pena.</b> Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h), acima da sua média.'}
+ else if(x.lh>=st.med*0.9){bg='#FFF4DC';c='#7A5200';t='<b>Na média.</b> Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h).'}
+ else{bg='#FCE8E6';c='#8C2B22';t='<b>Abaixo da sua média.</b> Sobra '+brl(Math.max(x.l,0))+' ('+brl(Math.max(x.lh,0))+'/h).'}
+ const det=x.gan>0&&x.h>0?'Ganho '+brl(x.gan)+(x.aux>0?' + auxílio '+brl(x.aux):'')+' − gasolina '+brl(x.g)+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km em média '+(st.proprio?'nas suas rotas dessa empresa':'nas suas rotas; essa empresa ainda não tem rotas')+')':'')+' · '+(x.emp.forma==='bloco'&&x.st.extra>0.05?fmt1(OF.h)+' h de bloco + '+fmt1(x.st.extra)+' h de deslocamento (média)':fmt1(x.h)+' h'+(x.hEst?' estimadas pelo seu histórico':'')):'';
+ return`<div style="border-radius:12px;padding:12px;background:${bg};color:${c}">${t}</div><div class="small" style="margin-top:8px">${esc(det)}</div>`}
+function ofSheet(){const x=ofCalc();const emp=x?.emp;const ch=(on,act,v,lb)=>`<button class="chip ${on?'on':''}" data-act="${act}" data-v="${esc(v)}">${esc(lb)}</button>`;let campos='';
+ if(emp){if(emp.forma==='bloco')campos=`<div class="grid2"><label class="f">Valor do bloco (R$)<input inputmode="decimal" data-of="v" value="${esc(OF.v)}" placeholder="150,00"></label><div class="col" style="gap:6px"><div class="small">Duração</div><div class="chips sm">${[2,3,3.5,4,5,6].map(h=>ch(OF.h===h,'ofH',h,fmt1(h)+'h')).join('')}</div></div></div>`;
+  else if(emp.forma==='pacote')campos=`<label class="f">Quantos pacotes?<input inputmode="numeric" data-of="p" value="${esc(OF.p)}" placeholder="100"></label>`;
+  else campos=`<label class="f">Quantas horas?<input inputmode="decimal" data-of="hr" value="${esc(OF.hr)}" placeholder="4"></label>`;
+  if(emp.forma!=='bloco')campos+=isFinite(valorDia(emp,hoje()))?`<div class="small">${brl(valorDia(emp,hoje()))} por ${emp.forma==='pacote'?'pacote':'hora'}${emp.auxAtivo?' + auxílio':''} (do cadastro)</div>`:`<label class="f">Valor por ${emp.forma==='pacote'?'pacote':'hora'} (R$)<input inputmode="decimal" data-of="vu" value="${esc(OF.vu||'')}"></label>`}
+ const med=x&&isFinite(x.st.med)?`<div class="small" style="border-top:1px solid var(--line);padding-top:8px">Sua média: <b>${brl(x.st.med)}/h</b> de lucro nas rotas dos últimos 60 dias, todas as empresas.</div>`:'';
+ $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Vale a pena esta oferta?"><div class="sheet col"><b style="font:600 18px 'Space Grotesk',sans-serif">Vale a pena esta oferta?</b>
+ <div class="col" style="gap:6px"><div class="small">Empresa</div><div class="chips sm">${empresas.map(e=>ch(e.id===OF.empId,'ofEmp',e.id,e.nome)).join('')}</div></div>${campos}<div id="ofRes">${ofResHtml()}</div>${med}
+ <button class="link" data-act="ofFechar" style="align-self:center">Fechar</button></div></div>`}
 function vRotaInicio(){
  if(!empresas.length)return header('Nova rota')+notice()+`<div class="card col"><p style="margin:0">Cadastre primeiro a empresa para quem você faz a rota.</p><a href="#empresa-nova" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Cadastrar empresa</a></div>`;
  const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',modo:cfg.modoReg||'simples'});
@@ -444,7 +480,7 @@ function vRotaInicio(){
    extra=`${isFinite(vd)?`<div class="banner g">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}): <b>${brl(vd)}</b></div>`:`<label class="f">Valor ${emp.forma==='hora'?'da hora':'por pacote'} (${tipo}) — fica salvo no cadastro<input inputmode="decimal" value="${esc(s.valorUnit)}" data-sf="valorUnit"></label>`}
    ${extraH}`}}
  const ab=rotas.find(r=>r.status==='aberta');
- return header(s.passada?'Rota já feita':'Nova rota')+notice()+(!s.passada?rotas.filter(r=>r.status==='aberta').map(r=>`<button class="banner g" data-act="rotaCont" data-id="${esc(r.id)}" style="width:100%;border:0;margin-top:10px;font:inherit;text-align:left"><span style="flex:1">Rota ${esc(r.empresaNome)} de ${esc(dataBR(r.data).slice(0,5))} em andamento</span><b>Continuar</b></button>`).join(''):'')+`<div class="card col">
+ return header(s.passada?'Rota já feita':'Nova rota')+notice()+(!s.passada&&rotas.filter(r=>r.status==='fechada').length>=3?`<button class="btn2" data-act="ofAbrir" style="width:100%;margin-top:10px;border:1.5px solid var(--g);color:var(--g2);font-weight:600">Vale a pena esta oferta?</button>`:'')+(!s.passada?rotas.filter(r=>r.status==='aberta').map(r=>`<button class="banner g" data-act="rotaCont" data-id="${esc(r.id)}" style="width:100%;border:0;margin-top:10px;font:inherit;text-align:left"><span style="flex:1">Rota ${esc(r.empresaNome)} de ${esc(dataBR(r.data).slice(0,5))} em andamento</span><b>Continuar</b></button>`).join(''):'')+`<div class="card col">
  <div class="small">Empresa</div><div class="chips">${empresas.map(e=>`<button class="chip ${s.empresaId===e.id?'on':''}" data-act="sEmp" data-v="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}</div>
  <label class="f">Data<input type="date" value="${esc(s.data)}" data-sf="data" data-rerender="1"></label>
  ${extra}${modoHtml(s.modo)}${(()=>{const ag=rotas.find(r=>r.status==='agendada'&&r.empresaId===s.empresaId&&r.data===s.data);return ag?`<div class="banner a">Há um bloco agendado para ${s.data===hoje()?'hoje':esc(dataBR(s.data).slice(0,5))}${ag.bloco?': '+esc(ag.bloco.inicio+'–'+ag.bloco.fim)+' · '+brl(dec(ag.bloco.valor)):''}.${s.data<=hoje()?` <button class="link" data-act="agStart" data-id="${esc(ag.id)}">Usar agendamento</button>`:''}</div>`:''})()}<div id="sErr" class="err"></div>
@@ -716,6 +752,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.rf&&cur){if(travada(cur))return;cur[t.dataset.rf]=t.value;saveRota(false);passRes();return}
  if(t.dataset.pf){const[k,f]=t.dataset.pf.split('.');PS[k][f]=t.value;if(k==='pg')pgRecExp=false;render();return}
  if(t.dataset.hf){if(t.dataset.hf==='hIni')hIni=t.value;else hFim=t.value;render();return}
+ if(t.dataset.of&&OF){OF[t.dataset.of]=t.value;const x=$('#ofRes');if(x)x.innerHTML=ofResHtml();return}
  if(t.dataset.af&&A){A[t.dataset.af]=t.value;if(t.dataset.af==='trip'){A._tripAuto=false;t.style.borderColor='';t.style.background='';const ti=$('#aTripInfo');if(ti)ti.textContent=''}if(t.dataset.af==='odo'||t.dataset.af==='data')tripAuto();const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
  if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}if(t.dataset.live==='cnpj'){const m=cnpjMask(t.value);if(t.value!==m){t.value=m;try{t.setSelectionRange(m.length,m.length)}catch(e){}}E.cnpj=m;const d=soDig(m);if(d.length===14&&cnpjOk(d)&&cnpjInfo.d!==d)cnpjBuscar(d);else cnpjBoxUp()}if(t.dataset.live==='cat'){const x=$('#catBox');if(x)x.innerHTML=catBoxHtml()}return}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
@@ -908,6 +945,10 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='anMaisEmp'){anMaisEmp=!anMaisEmp;render();return}
  if(a==='anOpen'){anOpen.has(v)?anOpen.delete(v):anOpen.add(v);render();return}
  if(a==='pgNf'){setPag(b.dataset.id,{nfEnviada:true,nfData:hoje()});return}
+ if(a==='ofAbrir'){const e0=getEmp(startForm?.empresaId)||empresas.find(e=>e.forma==='bloco')||empresas[0];OF={empId:e0?.id,v:'',h:3.5,p:'',hr:'',vu:''};uso('acoes','valeApena');ofSheet();return}
+ if(a==='ofEmp'){OF.empId=v;ofSheet();return}
+ if(a==='ofH'){OF.h=parseFloat(v);ofSheet();return}
+ if(a==='ofFechar'){$('#modal').innerHTML='';OF=null;return}
  if(a==='pgAbrir'){pgAbrir(b.dataset.id);return}
  if(a==='pgDiaSet'){const i=$('#pgDia');if(i)i.value=v;const e=$('#pgErr');if(e)e.textContent='';return}
  if(a==='pgFechar'){$('#modal').innerHTML='';return}
