@@ -29,7 +29,7 @@ margem:'Margem = quanto do ganho sobra depois do combustível.',
 km:'Quilometragem total que o veículo já rodou: o número do ODO no painel, sem vírgula. Não use o TRIP, que é o parcial e pode ser zerado.',
 pag:'Escolha de quanto em quanto tempo esta empresa paga e o dia em que o dinheiro cai. O app monta sozinho o período de cada pagamento e mostra um exemplo logo abaixo. Se a data cair no sábado ou domingo, passa para a segunda.',
 nfi:'Se a empresa só paga depois que você envia a nota fiscal (NFS-e), marque Sim: o app avisa quando o período fechar para você não esquecer.',
-dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o dinheiro cai na conta. Ex.: JT, ciclo de 1 a 15 e pagamento no dia 30 = 15 dias. Amazon Flex diário, trabalhou hoje e recebe amanhã = 1 dia.',
+dias:'Conte os dias entre o último dia trabalhado do ciclo e o dia em que o dinheiro cai na conta. Ex.: ciclo de 1 a 15 e pagamento no dia 30 = 15 dias. Ciclo diário, trabalhou hoje e recebe amanhã = 1 dia.',
 cons:'Usado para calcular o combustível só enquanto não houver abastecimentos registrados na aba Combustível.',
 parcial:'Abastece um valor ou alguns litros por dia? Marque “Parcial” e informe o km do painel: o app estima o consumo pela média dos abastecimentos.',
 recInfo:'Toque num pagamento para ver os valores de cada dia. Datas que caem no sábado ou domingo passam para a segunda.',
@@ -124,7 +124,7 @@ function catLimpo(v,d){if(typeof v==='string')return v.slice(0,200);if(typeof v=
 function catCarregar(c){Object.keys(c).forEach(k=>{if(CAT_FORA.includes(k)||CAT_NAO_COPIAR.includes(k)||!/^[a-zA-Z][a-zA-Z0-9]{0,30}$/.test(k))return;const x=catLimpo(c[k],0);if(x!==undefined)E[k]=x});E._cat=c.nome}
 function cnpjAuto(){if(E&&E.nf&&cnpjOk(E.cnpj)&&cnpjInfo.d!==soDig(E.cnpj))setTimeout(()=>{if(E&&cnpjInfo.d!==soDig(E.cnpj))cnpjBuscar(soDig(E.cnpj))},50)}
 function guiaHtml(){const P=E._passo;
- if(P==='nf')return`<div class="card col"><div class="small">Passo 1 de 2</div><b style="font-size:17px">A empresa exige nota fiscal para pagar?</b><div class="grid2"><button class="btn2" data-act="guiaNf" data-v="1" style="min-height:48px">Sim</button><button class="btn2" data-act="guiaNf" data-v="0" style="min-height:48px">Não</button></div><div class="small">Ex.: D&amp;N exige nota. Amazon Flex não exige.</div></div>`;
+ if(P==='nf')return`<div class="card col"><div class="small">Passo 1 de 2</div><b style="font-size:17px">A empresa exige nota fiscal para pagar?</b><div class="grid2"><button class="btn2" data-act="guiaNf" data-v="1" style="min-height:48px">Sim</button><button class="btn2" data-act="guiaNf" data-v="0" style="min-height:48px">Não</button></div><div class="small">Ex.: algumas transportadoras exigem nota, outras não.</div></div>`;
  if(P==='cnpj')return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual o CNPJ da empresa?</b><input inputmode="numeric" maxlength="18" value="${esc(cnpjMask(E.cnpj||''))}" placeholder="00.000.000/0000-00" data-xf="cnpj" data-live="cnpj" autofocus><div id="cnpjBox" class="col" style="gap:8px">${cnpjBoxHtml()}</div><button class="link" data-act="guiaSemCnpj" style="align-self:flex-start;padding:0">Não tenho o CNPJ agora</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`;
  return`<div class="card col"><div class="small">Passo 2 de 2</div><b style="font-size:17px">Qual empresa?</b><input value="${esc(E.nome||'')}" placeholder="Comece a digitar o nome" data-xf="nome" data-live="cat" autocomplete="off" autofocus><div id="catBox">${catBoxHtml()}</div><button class="btn2" data-act="guiaZero">+ Cadastrar do zero</button><button class="link" data-act="guiaVolta" style="align-self:flex-start;padding:0;color:var(--mute)">‹ Voltar</button></div>`}
 function catBoxHtml(){if(!E||!E._novo)return'';if(E._passo==='form'&&!E._cat)return E._semCnpj?`<div class="banner a" style="margin-top:12px">Sem CNPJ por enquanto. Você pode completar depois em Empresas.</div>`:'';if(E._cat)return`<div class="banner g row" style="margin-top:12px;gap:8px"><span style="flex:1">Dados de <b>${esc(E._cat)}</b> carregados. Confira e preencha os valores que você recebe.</span></div>`;
@@ -991,8 +991,8 @@ async function authAct(a){const em=($('#auEmail')||{}).value?.trim()||'',s=($('#
  if(!em){authMsg='Digite seu e-mail.';render();return}
  if(a==='cadastro'){if(s.length<8){authMsg='A senha precisa ter pelo menos 8 caracteres.';render();$('#auEmail').value=em;return}if(s!==s2){authMsg='As senhas não são iguais.';render();$('#auEmail').value=em;return}}
  authBusy=true;authMsg='Aguarde…';render();$('#auEmail').value=em;
- try{if(a==='login')await au.signInWithEmailAndPassword(em,s);
-  else if(a==='cadastro'){au.languageCode='pt-BR';const c=await au.createUserWithEmailAndPassword(em,s);try{await c.user.sendEmailVerification()}catch(e){}}
+ try{if(a==='login'){await au.signInWithEmailAndPassword(em,s);authMsg=''}
+  else if(a==='cadastro'){au.languageCode='pt-BR';const c=await au.createUserWithEmailAndPassword(em,s);try{await c.user.sendEmailVerification()}catch(e){}authMsg=''}
   else{au.languageCode='pt-BR';await au.sendPasswordResetEmail(em);authMsg='Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova. Veja também o spam.'}}
  catch(e){authMsg=AUTH_ERR[e&&e.code]||'Não deu certo. Tente de novo.'}
  authBusy=false;if(authView){render();const x=$('#auEmail');if(x)x.value=em}}
@@ -1032,7 +1032,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='auVer'){['auSenha','a
  let started=false;
  firebase.auth().onAuthStateChanged(u=>{authReady=true;if(!u){authView=true;render();return}
   userEmail=u.email||'';
-  if(!u.emailVerified){authView=true;authModo='verificar';render();return}
+  if(!u.emailVerified){authView=true;if(authModo!=='verificar'){authMsg='';authBusy=false}authModo='verificar';render();return}
   entrar(u)});
  window.entrar=async u=>{const was=authView;authView=false;authMsg='';authModo='entrar';
   if(!started){started=true;try{await u.getIdToken(true)}catch(e){}if(!(await checkLib(fs,u))){started=false;render();return}startData(fs,u.uid)}
