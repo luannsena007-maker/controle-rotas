@@ -184,7 +184,7 @@ function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[
  <div class="grid2"><label class="f">Data<input type="date" value="${esc(a.data)}" data-af="data"></label><label class="f"><span class="row" style="gap:6px">Km no painel ${info('km','km')}</span><input inputmode="numeric" value="${esc(a.odo)}" placeholder="87.579" data-af="odo"></label></div>${tip('km')}
  <div class="col" style="gap:6px"><div class="small">Tipo de combustível</div><div class="seg">${TIPOS.map(([t,l])=>`<button class="chip ${a.tipo===t?'on':''}" data-act="aTipo" data-v="${t}" style="padding:0 4px;font-size:13px">${l}</button>`).join('')}</div></div>
  <div class="grid2"><label class="f">Valor total (R$)<input inputmode="decimal" value="${esc(a.valor)}" placeholder="303,79" data-af="valor"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" value="${esc(a.preco)}" placeholder="6,07" data-af="preco"></label></div>
- <div class="grid2"><label class="f">Litros<input inputmode="decimal" value="${esc(a.litros)}" placeholder="${isFinite(lit)?fmt2(lit)+' (calculado)':'50,80'}" data-af="litros"></label><label class="f"><span class="row" style="gap:6px">Km rodados com o tanque ${info('trip','km rodados')}</span><input inputmode="decimal" value="${esc(a.trip)}" placeholder="opcional" data-af="trip"></label></div>${tip('trip')}
+ <div class="grid2"><label class="f">Litros<input inputmode="decimal" value="${esc(a.litros)}" placeholder="${isFinite(lit)?fmt2(lit)+' (calculado)':'50,80'}" data-af="litros"></label><label class="f"><span class="row" style="gap:6px">Km rodados com o tanque ${info('trip','km rodados')}</span><input inputmode="decimal" value="${esc(a.trip)}" placeholder="opcional" data-af="trip" id="aTrip" style="${a._tripAuto?'border-color:var(--g);background:var(--gbg)':''}"></label></div>${tip('trip')}<div class="small" id="aTripInfo" style="color:var(--g2)">${a._tripAuto?esc(a._tripTxt||''):''}</div>
  <div class="small" id="aLit">${litTxt(a)}</div>
  <div class="col" style="gap:6px"><div class="row small" style="gap:6px">Encheu o tanque? ${info('parcial','abastecimento parcial')}</div><div class="seg"><button class="chip ${a.cheio?'on':''}" data-act="aCheio" data-v="1">Sim, tanque cheio</button><button class="chip ${!a.cheio?'on':''}" data-act="aCheio" data-v="0">Não, parcial</button></div></div>
  <div id="aErr" class="err"></div><button class="btn" data-act="aSalvar">${a.id?'Salvar alteração':'Salvar abastecimento'}</button>${a.id?`<div class="row" style="justify-content:center;gap:16px"><button class="link" data-act="aNovo">Cancelar edição</button><button class="link" style="color:var(--r)" data-act="aDel">Excluir</button></div>`:''}</div>
@@ -194,6 +194,13 @@ function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[
  <h2>Histórico</h2><div class="card list" style="padding:2px 14px">${lista.length?lista.slice(0,abExp?lista.length:3).map(x=>{const c=cmap.get(x.id);const tl=(TIPOS.find(t=>t[0]===x.tipo)||[0,'Gasolina'])[1];
   return`<div class="it"><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(dataBR(x.data))} · ${esc(tl)} · ${brl(dec(x.valor))}</div><div class="small">${fmt2(dec(x.litros))} L · ${brl(dec(x.preco))}/L${x.trip?' · '+esc(x.trip)+' km rodados':''}${x.cheio?'':' · parcial'}${x.odo?' · painel '+esc(x.odo):''}</div></div>
   <div style="text-align:right;font-size:13px;font-weight:600;color:var(--g2)">${c?fmt1(c.kml)+' km/l':'—'}</div><button class="link" data-act="aEdit" data-id="${esc(x.id)}">Editar</button></div>`}).join(''):'<p class="mute">Nenhum abastecimento registrado.</p>'}${lista.length>3?`<button class="btn2" data-act="abExp" style="width:100%;margin:10px 0">${abExp?'Mostrar menos':'Ver todos ('+lista.length+')'}</button>`:''}</div>`}
+function tripAuto(){if(!A)return;if(A.trip&&!A._tripAuto)return;const o=numKm(A.odo);const el=$('#aTrip'),ti=$('#aTripInfo');
+ const limpa=()=>{if(A._tripAuto){A.trip='';A._tripAuto=false;if(el){el.value='';el.style.borderColor='';el.style.background=''}if(ti)ti.textContent=''}};
+ if(!(o>0)||!A.data){limpa();return}
+ const ant=abast.filter(x=>x.id!==A.id&&x.data&&x.data<=A.data&&numKm(x.odo)>0&&numKm(x.odo)<o).sort((x,y)=>(y.data+String(numKm(y.odo)).padStart(9,'0')).localeCompare(x.data+String(numKm(x.odo)).padStart(9,'0')))[0];
+ if(!ant){limpa();return}const d=o-numKm(ant.odo);if(!(d>0&&d<=1500)){limpa();return}
+ A.trip=String(Math.round(d));A._tripAuto=true;A._tripTxt='Km rodados calculado: '+o.toLocaleString('pt-BR')+' − '+numKm(ant.odo).toLocaleString('pt-BR')+' (abastecimento de '+dataBR(ant.data).slice(0,5)+'). Se o trip do carro mostrar outro número, é só trocar.';
+ if(el){el.value=A.trip;el.style.borderColor='var(--g)';el.style.background='var(--gbg)'}if(ti)ti.textContent=A._tripTxt;const x=$('#aLit');if(x)x.textContent=litTxt(A)}
 function calcLitros(a){const l=dec(a.litros);if(isFinite(l))return l;const v=dec(a.valor),p=dec(a.preco);return v>0&&p>0?v/p:NaN}
 function litTxt(a){const l=dec(a.litros),v=dec(a.valor),p=dec(a.preco);if(isFinite(l)&&p>0&&!isFinite(v))return'Valor total calculado: '+brl(l*p);if(!isFinite(l)&&v>0&&p>0)return'Litros calculados: '+fmt2(v/p)+' L';return''}
 function incompleto(e){const f=[];if(e.forma!=='bloco'&&!isFinite(dec(e.valorSemana)))f.push('valor de seg a sáb');if(!e.ciclo)f.push('ciclo de pagamento');if(e.nf==null)f.push('nota fiscal');if(e.regiaoTipo==='fixa'&&!e.regiaoFixa)f.push('região fixa');if(e.nf&&!cnpjOk(e.cnpj))f.push('CNPJ');return f}
@@ -709,7 +716,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.rf&&cur){if(travada(cur))return;cur[t.dataset.rf]=t.value;saveRota(false);passRes();return}
  if(t.dataset.pf){const[k,f]=t.dataset.pf.split('.');PS[k][f]=t.value;if(k==='pg')pgRecExp=false;render();return}
  if(t.dataset.hf){if(t.dataset.hf==='hIni')hIni=t.value;else hFim=t.value;render();return}
- if(t.dataset.af&&A){A[t.dataset.af]=t.value;const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
+ if(t.dataset.af&&A){A[t.dataset.af]=t.value;if(t.dataset.af==='trip'){A._tripAuto=false;t.style.borderColor='';t.style.background='';const ti=$('#aTripInfo');if(ti)ti.textContent=''}if(t.dataset.af==='odo'||t.dataset.af==='data')tripAuto();const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
  if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}if(t.dataset.live==='cnpj'){const m=cnpjMask(t.value);if(t.value!==m){t.value=m;try{t.setSelectionRange(m.length,m.length)}catch(e){}}E.cnpj=m;const d=soDig(m);if(d.length===14&&cnpjOk(d)&&cnpjInfo.d!==d)cnpjBuscar(d);else cnpjBoxUp()}if(t.dataset.live==='cat'){const x=$('#catBox');if(x)x.innerHTML=catBoxHtml()}return}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
 document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]')){const p=document.getElementById('infoPop');if(p)p.remove()}const b=ev.target.closest('[data-act],[data-info]');if(!b)return;
@@ -838,7 +845,7 @@ document.addEventListener('click',async ev=>{if(!ev.target.closest('[data-info]'
  if(a==='aTipo'){A.tipo=v;render();return}
  if(a==='aCheio'){A.cheio=v==='1';render();return}
  if(a==='aNovo'){A=null;render();return}
- if(a==='aEdit'){const x=abast.find(y=>y.id===b.dataset.id);if(x){A={...x};render();window.scrollTo(0,0)}return}
+ if(a==='aEdit'){const x=abast.find(y=>y.id===b.dataset.id);if(x){A={...x};render();if(!A.trip)tripAuto();window.scrollTo(0,0)}return}
  if(a==='aSalvar'){uso('acoes','abastecimento');const er=$('#aErr');const p=dec(A.preco),v=dec(A.valor);let l=dec(A.litros);
   if(!A.data){er.textContent='Informe a data.';return}if(!(p>0)){er.textContent='Informe o preço do litro.';return}if(!(l>0)&&!(v>0)){er.textContent='Informe o valor total ou os litros.';return}
   if(!A.cheio&&!A.odo){er.textContent='No abastecimento parcial, informe o km do painel: é com ele que o app calcula o consumo.';return}
