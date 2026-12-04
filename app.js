@@ -171,11 +171,15 @@ function ciclos(lista){const f=[...lista].sort((a,b)=>(a.data+String(numKm(a.odo
   if(km>0&&lit>0)out.push({data:x.data,tipo:x.tipo||'gasolina',km,litros:lit,kml:km/lit,id:x.id});prev=i});return out}
 function estimativa(lista){const f=lista.filter(x=>isFinite(numKm(x.odo))&&dec(x.litros)>0).sort((a,b)=>numKm(a.odo)-numKm(b.odo)).slice(-10);if(f.length<3)return null;
  const km=numKm(f[f.length-1].odo)-numKm(f[0].odo);const lit=f.slice(0,-1).reduce((s,x)=>s+dec(x.litros),0);return km>0&&lit>0?{kml:km/lit,km,litros:lit,n:f.length}:null}
+const FUEL_VELHO=30;
 function fuelAt(d){const ate=abast.filter(x=>!d||x.data<=d);const base2=ate.length?ate:abast;
  const cs=ciclos(base2).slice(-3);const last=[...base2].sort((a,b)=>a.data<b.data?-1:1).pop();
- if(cs.length&&last&&isFinite(dec(last.preco))){const km=cs.reduce((s,c)=>s+c.km,0),l=cs.reduce((s,c)=>s+c.litros,0);return{consumo:km/l,preco:dec(last.preco),fonte:'abast'}}
+ const ref=d||hoje();const dias=last?Math.round((new Date(ref+'T12:00:00')-new Date(last.data+'T12:00:00'))/864e5):0;
+ const manual=last&&dias>FUEL_VELHO&&cfg.combEm&&cfg.combEm>last.data&&cfg.combEm<=ref&&dec(cfg.consumo)>0&&dec(cfg.preco)>0;
+ if(manual)return{consumo:dec(cfg.consumo),preco:dec(cfg.preco),fonte:'cfg',velho:true,dias,last};
+ if(cs.length&&last&&isFinite(dec(last.preco))){const km=cs.reduce((s,c)=>s+c.km,0),l=cs.reduce((s,c)=>s+c.litros,0);return{consumo:km/l,preco:dec(last.preco),fonte:'abast',dias,last}}
  const est=estimativa(base2);const pr=last&&isFinite(dec(last.preco))?dec(last.preco):dec(cfg.preco);
- if(est)return{consumo:est.kml,preco:pr,fonte:'est'};return{consumo:dec(cfg.consumo),preco:pr,fonte:'cfg'}}
+ if(est)return{consumo:est.kml,preco:pr,fonte:'est',dias,last};return{consumo:dec(cfg.consumo),preco:pr,fonte:'cfg',dias,last}}
 function vAbast(){const a=A||(A={id:'',data:hoje(),odo:'',tipo:(abast[0]&&abast[0].tipo)||'gasolina',valor:'',preco:'',litros:'',cheio:true,trip:''});
  const cs=ciclos(abast);const fu=fuelAt('');INFO.fonte=fu.fonte==='abast'?'As rotas usam a média dos seus últimos 3 tanques cheios e o preço do último abastecimento.':fu.fonte==='est'?'Sem tanques cheios, o consumo é estimado pela média: km rodados entre o primeiro e o último abastecimento ÷ litros colocados. Fica mais preciso a cada abastecimento.':'Para o app calcular o seu consumo: encha o tanque e anote o km rodados, ou, se você abastece um pouco por dia, marque “Parcial” e informe sempre o km do painel. Com 3 abastecimentos já sai uma estimativa. Até lá vale o valor de Ajustes.';const m=hoje().slice(0,7);const gastoMes=abast.filter(x=>x.data.slice(0,7)===m).reduce((s,x)=>s+(dec(x.valor)||0),0);
  const porTipo=TIPOS.map(([t,l])=>{const c=cs.filter(x=>x.tipo===t).slice(-3);if(!c.length)return'';const km=c.reduce((s,x)=>s+x.km,0),lt=c.reduce((s,x)=>s+x.litros,0);return`<div class="card" style="margin:0;padding:10px"><div class="small">${l}</div><div class="num" style="font-size:18px">${fmt1(km/lt)} km/l</div></div>`}).filter(Boolean).join('');
@@ -666,16 +670,25 @@ async function importar(){if(!base||impBusy||!impData)return;impBusy=true;impDon
  let erro=false;for(const[ref,dt] of jobs){try{await ref.set(dt);impDone++;const col=ref.path.split('/app/')[1].split('/')[0];const arr=col==='rotas'?rotas:col==='abast'?abast:empresas;if(!arr.some(x=>x.id===dt.id))arr.push(dt);if(impDone%10===0){const m=$('#impMsg');if(m)m.textContent='Importando… '+impDone+' de '+jobs.length}}catch(e){erro=true;break}}
  const amz=empresas.find(e=>e.nome==='Amazon Flex');if(amz&&impData.amz&&!erro){const e2=JSON.parse(JSON.stringify(amz));e2.regioes=[...new Set([...(e2.regioes||[]),...(impData.amz.regA||[])])];e2.estacoes=[...new Set([...(e2.estacoes||[]),...(impData.amz.estA||[])])];await saveEmp(e2)}
  impBusy=false;render();const m=$('#impMsg');if(m)m.textContent=erro?'A importação parou no meio ('+impDone+' salvos). Toque de novo para continuar.':'Pronto: '+impDone+' registros importados.'}
+function combCard(){const fu=fuelAt(hoje());const calcOk=fu.fonte==='abast'||fu.fonte==='est';const velho=fu.last&&fu.dias>FUEL_VELHO;
+ const head=`<div class="row" style="gap:6px"><b style="flex:1">Combustível</b>${info('cons','consumo')}</div>${tip('cons')}`;
+ if(calcOk&&!velho)return`<div class="card col">${head}<div class="grid2"><div><div class="small" style="margin-bottom:6px">Consumo médio (km/l)</div><div style="border-radius:10px;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--gbg);color:var(--g2);font-weight:600">${fmt1(fu.consumo)}</div></div><div><div class="small" style="margin-bottom:6px">Preço do litro (R$)</div><div style="border-radius:10px;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--gbg);color:var(--g2);font-weight:600">${fmt2(fu.preco)}</div></div></div>
+ <div class="small" style="color:var(--g2)">Custo por km: <b>${brl(fu.preco/fu.consumo)}</b></div>
+ <div class="small">${fu.fonte==='abast'?'Calculado pelos seus abastecimentos: média dos últimos 3 tanques cheios e preço do último abastecimento ('+dataBR(fu.last.data).slice(0,5)+').':'Estimado pelos seus abastecimentos: km rodados entre o primeiro e o último ÷ litros colocados, e preço do último ('+dataBR(fu.last.data).slice(0,5)+'). Fica mais preciso a cada abastecimento.'} Atualiza sozinho a cada abastecimento.</div>
+ <a href="#abastecimento" style="color:var(--g);text-align:center;font-weight:600;text-decoration:none">Ver abastecimentos ›</a></div>`;
+ const usaCfg=velho&&cfg.combEm&&cfg.combEm>fu.last.data;const base0=velho&&!usaCfg?fuelAt(fu.last.data):null;
+ const vc=base0?String(Math.round(base0.consumo*10)/10).replace('.',','):cfg.consumo,vp=base0?String(Math.round(base0.preco*100)/100).replace('.',','):cfg.preco;
+ return`<div class="card col">${head}${velho?`<div class="small" style="background:#FFF4DC;color:#7A5200;border-radius:10px;padding:10px 12px">Seu último abastecimento foi em ${dataBR(fu.last.data).slice(0,5)} (há ${fu.dias} dias). Se o preço mudou, atualize aqui ou registre um abastecimento.</div>`:''}
+ <div class="grid2"><label class="f">Consumo médio (km/l)<input inputmode="decimal" id="cfgCons" value="${esc(vc)}"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" id="cfgPreco" value="${esc(vp)}"></label></div>
+ <div class="small">Custo por km: ${brl(dec(vp)/dec(vc))}. ${velho?'Vale para as rotas de agora em diante, até você registrar um novo abastecimento.':'Valor estimado por você, usado até o app ter abastecimentos para calcular.'}</div>
+ <button class="btn" data-act="salvarCfg">Salvar</button><div id="cfgMsg" class="saved"></div></div>`}
 function vAjustes(){const mv=metaVals();const vM=cfg.metaMes!==undefined?cfg.metaMes:(mv.M>0?String(cfg.meta||''):''),vS=cfg.metaSem!==undefined?cfg.metaSem:(mv.S>0?String(Math.round(mv.S*100)/100).replace('.',','):'');
  return header('Ajustes','inicio')+`<div class="card col"><div class="row" style="gap:6px"><b style="flex:1">Meta de lucro</b>${info('meta','meta de lucro')}</div>
  <label class="f">Meta do mês (R$)<input inputmode="decimal" id="cfgMetaMes" value="${esc(vM)}" placeholder="4.000"></label><div class="small" style="color:var(--g2);margin-top:-4px">Mês atual: ${perTxt('mes')}</div>
  <label class="f">Meta da semana (R$) · opcional<input inputmode="decimal" id="cfgMetaSem" value="${esc(vS)}" placeholder="${mv.M>0?esc(fmt2(mv.M*7/30))+' (calculada pelo mês)':'900'}"></label><div class="small" style="color:var(--g2);margin-top:-4px">Semana de segunda a domingo · atual: ${perTxt('semana')}</div>
  <div class="small">Deixe a da semana em branco para o app calcular pelo mês.</div>
  <button class="btn" data-act="salvarMeta">Salvar metas</button><div id="metaMsg" class="saved"></div></div>
- <div class="card col"><div class="row" style="gap:6px"><b style="flex:1">Combustível</b>${info('cons','consumo')}</div>${tip('cons')}
- <div class="grid2"><label class="f">Consumo médio (km/l)<input inputmode="decimal" id="cfgCons" value="${esc(cfg.consumo)}"></label><label class="f">Preço do litro (R$)<input inputmode="decimal" id="cfgPreco" value="${esc(cfg.preco)}"></label></div>
- <div class="small">Custo por km: ${brl(dec(cfg.preco)/dec(cfg.consumo))}. Usado só enquanto não houver abastecimentos registrados na aba Combustível.</div>
- <button class="btn" data-act="salvarCfg">Salvar</button><div id="cfgMsg" class="saved"></div></div>
+ ${combCard()}
 `}
 function vConta(){return header('Conta','inicio')+`<div class="card row" style="gap:12px"><div style="width:40px;height:40px;border-radius:50%;background:var(--gbg);color:var(--g2);display:flex;align-items:center;justify-content:center;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><div style="min-width:0"><div class="small">Conectado como</div><div style="overflow-wrap:anywhere">${esc(userEmail||'')}</div></div></div>
  <div class="card col"><b>Entrar com a digital</b>${bioOk?(ls.get(bioKey())?`<div class="small">Ativada neste aparelho: ao abrir o app (ou voltar depois de 3 minutos fora), ele pede a digital.</div><button class="btn2" data-act="bioDesativar">Desativar neste aparelho</button>`:`<div class="small">Use a digital (ou o desbloqueio do celular) para abrir o app, sem digitar a senha. Vale só para este aparelho.</div><button class="btn2" data-act="bioAtivar">Ativar digital neste aparelho</button>`):`<div class="small">Este aparelho ou navegador não tem leitor de digital disponível.</div>`}<div class="small">${esc(bioNote)}</div></div>
@@ -969,7 +982,7 @@ document.addEventListener('click',async ev=>{if(OF&&ev.target.classList&&ev.targ
  if(a==='pgDesfaz'){const g=ciclosPag().find(x=>x.id===b.dataset.id);if(!g||g.pagto.slice(0,7)!==hoje().slice(0,7))return;confirmar('Desfazer este pagamento? Ele volta para “A receber” e as rotas dele podem ser alteradas de novo.',()=>setPag(b.dataset.id,{pago:false,nfEnviada:false,recebido:''}),'Desfazer');return}
  if(a==='pgPago'){const inp=$('#pgVal');const val=pgConf===b.dataset.id&&inp?inp.value:'';pgConf=null;setPag(b.dataset.id,{pago:true,nfEnviada:true,pagoEm:hoje(),recebido:val});uso('acoes','pagamentoRecebido');setTimeout(catSync,800);return}
  
- if(a==='salvarCfg'){const c=$('#cfgCons').value,p=$('#cfgPreco').value;if(!(dec(c)>0)||!(dec(p)>0)){$('#cfgMsg').textContent='Use números maiores que zero.';return}cfg={...cfg,consumo:c,preco:p};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#cfgMsg').textContent='Salvo.';return}
+ if(a==='salvarCfg'){const c=$('#cfgCons').value,p=$('#cfgPreco').value;if(!(dec(c)>0)||!(dec(p)>0)){$('#cfgMsg').textContent='Use números maiores que zero.';return}cfg={...cfg,consumo:c,preco:p,combEm:hoje()};ls.set('cfg',cfg);if(base)await write(base,{...cfg,tipo:'config'});$('#cfgMsg').textContent='Salvo.';return}
 });
 function passRes(){const el=$('#passRes');if(el&&cur&&cur.passada)el.innerHTML=resumoHtml(calc(cur)).replace(/<button[\s\S]*?<\/button>/,'')}
 function regSalvar(){const emp=getEmp(cur.empresaId);const rg=(cur.etapas.carregado?.regiao||'').trim();if(!rg||!emp)return;const e2=JSON.parse(JSON.stringify(emp));
