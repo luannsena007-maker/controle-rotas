@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="7 perguntas rápidas e a conta da sua última rota: quanto sobra de verdade depois da gasolina.">
+<meta name="robots" content="noindex">
+<title>Quanto sobra da rota</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, de entregador para entregador
+   IDEA o comprovante de fim de rota: ganho, menos gasolina, igual ao que sobrou
+   PICTURE a estrada com paradas (progresso) e o comprovante que se monta ao vivo
+   COLOUR verde do app #0b4f3d, branco, âmbar #f2b64e como destaque, coral para o que falta saber
+   TYPE Space Grotesk (como no app) + Inter
+   LAYOUT uma coluna no celular; no notebook, pergunta à esquerda e comprovante à direita */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1713);--ink:light-dark(#10201a,#eaf4ef);--mute:light-dark(#55665f,#9fb8ad);--g:#0b4f3d;--g2:light-dark(#127a5c,#4fd1a0);--soft:light-dark(#eef6f2,#13261f);--line:light-dark(#d6e3dc,#24392f);--amb:#f2b64e;--cor:light-dark(#d9483b,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--g);color:#fff;padding:22px max(5vw,16px) 26px}
+.top .in{max-width:1080px;margin:0 auto}
+.top h1{font-size:clamp(32px,6vw,46px);text-wrap:balance}
+.top p{margin:8px 0 0;color:#bfe8d6;max-width:56ch}
+.road{position:relative;height:34px;margin-top:20px}
+.road .ln{position:absolute;left:0;right:0;top:15px;height:4px;border-radius:2px;background:#2a6e59}
+.road .fill{position:absolute;left:0;top:15px;height:4px;border-radius:2px;background:var(--amb);transition:width .35s ease}
+.road .st{position:absolute;top:8px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#0b4f3d;border:3px solid #2a6e59}
+.road .st.ok{border-color:var(--amb);background:var(--amb)}
+.road .car{position:absolute;top:0;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:#fff;display:grid;place-items:center;transition:left .35s ease;box-shadow:0 2px 0 #06352a}
+</style>
+<header class="top"><div class="in">
+<h1>Quanto sobra da sua rota?</h1>
+<p>7 perguntas rápidas e a conta da sua última rota. Leva 1 minuto.</p>
+<div class="road" id="road" aria-hidden="true"></div>
+</div></header>
+
+<style>
+.wrap{max-width:1080px;margin:0 auto;padding:24px max(5vw,16px) 40px;display:grid;gap:28px;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.q h2{font-size:clamp(24px,3.6vw,32px);text-wrap:balance}
+.q .n{color:var(--mute);font-size:14px;margin-bottom:8px}
+.q .help{color:var(--mute);margin:8px 0 0}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;min-height:56px;padding:12px 16px;border:2px solid var(--line);border-radius:14px;background:var(--bg);cursor:pointer}
+.opt:hover{border-color:var(--g2)}
+.opt:focus-visible,.btn:focus-visible,.f input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.opt.on{border-color:var(--g2);background:var(--soft)}
+.opt b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--g2);font-size:14px}
+.opt.on b{background:var(--g2);color:var(--bg)}
+.nav{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--g);color:#fff;font-weight:600;cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:default}
+.f{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.f input{font-size:16px;min-height:50px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.ex{font-size:13px;color:var(--mute);margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:44px;min-width:56px;padding:0 16px;border-radius:22px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.chip.on{border-color:var(--g2);background:var(--soft);color:var(--g2)}
+.chip:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.aj{margin-top:16px}.aj summary{cursor:pointer;color:var(--g2);font-weight:500;min-height:44px;display:flex;align-items:center}
+</style>
+<main class="wrap">
+<section class="q" id="q" aria-live="polite"></section>
+
+<style>
+.rcpt{position:sticky;top:16px;background:var(--soft);border-radius:18px;padding:22px 22px 26px;border:1px solid var(--line)}
+.rcpt::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:10px;background:radial-gradient(circle at 6px 10px,var(--bg) 5px,transparent 6px) 0 0/16px 10px repeat-x}
+.rcpt h3{margin:0 0 4px;font:600 15px Inter,sans-serif;color:var(--mute)}
+.rcpt .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.rcpt .row span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.rcpt .minus span:last-child{color:var(--cor)}
+.rcpt .tot{border:0;padding-top:14px}
+.rcpt .tot .big{font-size:clamp(40px,7vw,56px);color:var(--g2);white-space:nowrap}
+.rcpt .ph{font-size:15px;color:var(--mute);margin-top:4px}
+.rcpt .ph b{color:var(--ink);white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:color-mix(in srgb,var(--cor) 30%,transparent);overflow:hidden;margin-top:16px;display:flex}
+.bar i{display:block;height:100%;background:var(--g2);transition:width .3s}
+.leg{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px;gap:8px}
+</style>
+<aside class="rcpt" id="rc" aria-label="Comprovante da rota">
+<h3 id="rcT">Comprovante da rota · exemplo</h3>
+<div class="row"><span>Ganho da rota</span><span id="rGan"></span></div>
+<div class="row minus"><span id="rCombL">Gasolina</span><span id="rComb"></span></div>
+<div class="row tot"><div><div class="ph">Sobrou de verdade</div><div class="big" id="rLuc"></div><div class="ph">por hora: <b id="rHora"></b></div></div></div>
+<div class="bar"><i id="rBar"></i></div>
+<div class="leg"><span id="rPct1"></span><span id="rPct2"></span></div>
+</aside>
+</main>
+
+<style>
+.end{max-width:1080px;margin:0 auto;padding:0 max(5vw,16px) 40px}
+.msg{background:var(--g);color:#fff;border-radius:18px;padding:24px}
+.msg h2{font-size:clamp(26px,4vw,36px)}
+.msg p{color:#d5f0e4;margin:10px 0 0;max-width:62ch}
+.msg .btn{background:var(--amb);color:#1d1a10;margin-top:18px}
+.msg .btn.sec{background:transparent;color:#fff;border-color:#3d8a72}
+.share{margin-top:14px;font-size:14px;color:#bfe8d6}
+.share pre{white-space:pre-wrap;background:#083b2e;border-radius:12px;padding:12px;color:#e9f7f0;font:14px/1.5 Inter,sans-serif;margin:8px 0 0}
+.priv{font-size:13px;color:var(--mute);margin-top:14px}
+</style>
+<section class="end" id="end" hidden></section>
+<p class="priv" style="max-width:1080px;margin:0 auto;padding:0 max(5vw,16px) 28px">Suas respostas ficam só no seu celular. Nada é enviado, a não ser que você toque em mandar pelo WhatsApp.</p>
+
+<script>
+{
+const Q=[
+ {t:'Quantos dias por semana você roda?',o:['1 a 2 dias','3 a 4 dias','5 dias ou mais']},
+ {t:'Você anota o que ganha?',o:['Não anoto','Só de cabeça','Caderno ou planilha','Uso um app'],dk:[0,1]},
+ {t:'Quanto você recebeu na última semana?',num:true,help:'Pode ser um valor aproximado. Se preferir, pule.'},
+ {t:'Você sabe quanto gastou de combustível nessa semana?',o:['Sei certinho','Mais ou menos','Não faço ideia'],dk:[1,2]},
+ {t:'Quanto sobra por hora, contando de sair de casa até voltar?',o:['Sei','Tenho um chute','Nunca pensei nisso'],dk:[1,2]},
+ {t:'Qual empresa ou rota te dá mais lucro de verdade?',o:['Sei com certeza','Acho que sei','Não sei'],dk:[1,2]},
+ {t:'Já recebeu pagamento errado ou faltando?',o:['Sim','Não','Não tenho como conferir'],dk:[2]},
+ {t:'Agora a conta da sua última rota',calc:true,help:'Só 2 números e 2 toques. Pode ser aproximado.'}
+];
+const A={};let i=0;
+const VEI={carro:11,moto:35};const C={gan:'180',km:'120',kml:'11',pre:'6,55',h:'8',vei:'carro'};let mexeu=false;
+const $=id=>document.getElementById(id);
+const num=s=>{const v=parseFloat(String(s||'').replace(/\./g,'').replace(',','.'));return isFinite(v)?v:NaN};
+const brl=v=>isFinite(v)?v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'–';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function road(){const n=Q.length,r=$('road');const p=Math.min(i,n)/n*100;
+ r.innerHTML='<div class="ln"></div><div class="fill" style="width:'+p+'%"></div>'+Q.map((_,k)=>'<div class="st'+(k<i?' ok':'')+'" style="left:'+((k+1)/n*100)+'%"></div>').join('')+
+ '<div class="car" style="left:'+Math.max(2,p)+'%"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 15l2-6h11l3 4h2v2" fill="none" stroke="#0b4f3d" stroke-width="2.2" stroke-linejoin="round"/><circle cx="7.5" cy="16.5" r="2" fill="#0b4f3d"/><circle cx="17" cy="16.5" r="2" fill="#0b4f3d"/></svg></div>'}
+function conta(){const g=num(C.gan),km=num(C.km),kml=num(C.kml),pr=num(C.pre),h=num(C.h);
+ const comb=km>0&&kml>0&&pr>0?km/kml*pr:NaN;const luc=g-comb;return{g,comb,luc,hora:h>0?luc/h:NaN,km,kml,pr}}
+function recibo(){const c=conta();$('rcT').textContent=mexeu?'Comprovante da sua rota':'Comprovante da rota · exemplo';
+ $('rGan').textContent=brl(c.g);$('rCombL').textContent='Combustível'+(isFinite(c.km)&&isFinite(c.kml)?' ('+c.km.toLocaleString('pt-BR')+' km ÷ '+c.kml.toLocaleString('pt-BR')+' km/l)':'');
+ $('rComb').textContent=isFinite(c.comb)?'− '+brl(c.comb):'–';$('rLuc').textContent=brl(c.luc);$('rHora').textContent=brl(c.hora);
+ const pc=c.g>0&&isFinite(c.comb)?Math.max(0,Math.min(100,c.luc/c.g*100)):0;$('rBar').style.width=pc+'%';
+ $('rPct1').textContent=c.g>0?'sobra '+Math.round(pc)+'%':'';$('rPct2').textContent=c.g>0?'gasolina '+Math.round(100-pc)+'%':''}
+function tela(){road();const q=Q[i],el=$('q');
+ if(!q){el.innerHTML='';fim();return}
+ let h='<div class="n">Pergunta '+(i+1)+' de '+Q.length+'</div><h2>'+q.t+'</h2>'+(q.help?'<p class="help">'+q.help+'</p>':'');
+ if(q.o)h+='<div class="opts">'+q.o.map((t,k)=>'<button class="opt'+(A[i]===k?' on':'')+'" data-k="'+k+'"><b>'+'abcd'[k]+'</b><span>'+t+'</span></button>').join('')+'</div>';
+ if(q.num)h+='<div class="grid2" style="grid-template-columns:minmax(0,1fr)"><label class="f">Valor em reais<input id="v3" inputmode="decimal" placeholder="Ex.: 900" value="'+esc(A[i]||'')+'"></label></div>';
+ if(q.calc)h+='<div class="grid2">'+[['gan','Quanto recebeu (R$)'],['km','Km rodados']].map(([k,l])=>'<label class="f">'+l+'<input id="c_'+k+'" data-c="'+k+'" inputmode="decimal" value="'+esc(C[k])+'"></label>').join('')+'</div>'+
+  '<div class="f" style="margin-top:16px">Quantas horas, de sair até voltar?</div><div class="chips">'+['4','6','8','10','12'].map(v=>'<button class="chip'+(C.h===v?' on':'')+'" data-ch="h" data-v="'+v+'">'+v+' h</button>').join('')+'</div>'+
+  '<div class="f" style="margin-top:14px">Seu veículo</div><div class="chips">'+[['carro','Carro'],['moto','Moto']].map(([v,l])=>'<button class="chip'+(C.vei===v?' on':'')+'" data-ch="vei" data-v="'+v+'">'+l+'</button>').join('')+'</div>'+
+  '<details class="aj"><summary>Ajustar consumo e preço do litro</summary><div class="grid2">'+[['kml','Km por litro'],['pre','Preço do litro (R$)']].map(([k,l])=>'<label class="f">'+l+'<input id="c_'+k+'" data-c="'+k+'" inputmode="decimal" value="'+esc(C[k])+'"></label>').join('')+'</div><p class="ex">Já vem com a média de um carro popular (11 km/l) ou moto (35 km/l) e o preço médio da gasolina no DF em novembro de 2026 (R$ 6,55, ANP).</p></details>';
+ h+='<div class="nav">'+(i>0?'<button class="btn sec" data-nav="-1">Voltar</button>':'')+(q.num?'<button class="btn sec" data-nav="skip">Pular</button>':'')+(q.o?'':'<button class="btn" data-nav="1">'+(q.calc?'Ver meu resultado':'Continuar')+'</button>')+'</div>';
+ el.innerHTML=h;$('end').hidden=true}
+function fim(){const dk=Q.reduce((s,q,k)=>s+(q.dk&&q.dk.includes(A[k])?1:0),0);const c=conta();const e=$('end');
+ const tit=dk>=2?'Muita coisa ainda está no chute':dk===1?'Você já controla bastante coisa':'Você é dos organizados';
+ const txt=dk>=2?'Em '+dk+' perguntas você respondeu que não sabe, chuta ou não tem como conferir. Eu também era assim. É justamente isso que o app responde sozinho: quanto sobra de verdade, por hora e por empresa, e o que falta receber.':
+  dk===1?'Só em uma pergunta ficou no chute. O app pode tirar essa dúvida e ainda guardar tudo pra você, sem caderno.':'Mesmo assim, o app faz as contas por você: lucro por hora, por empresa e o que falta receber, sem caderno nem planilha.';
+ const resumo=['Fiz o quiz do app de rotas:',...Q.slice(0,7).map((q,k)=>'• '+q.t+' '+(q.o?(q.o[A[k]]||'–'):(A[k]?'R$ '+A[k]:'prefiro não dizer'))),'Minha última rota: sobrou '+brl(c.luc)+(isFinite(c.hora)?' ('+brl(c.hora)+' por hora)':''),'Quero testar o app!'].join('\n');
+ e.innerHTML='<div class="msg"><h2>'+tit+'</h2><p>'+txt+'</p><p>Na sua última rota sobraram <b>'+esc(brl(c.luc))+'</b>'+(isFinite(c.hora)?', ou <b>'+esc(brl(c.hora))+' por hora</b>':'')+'.</p>'+
+ '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/?text='+encodeURIComponent(resumo)+'" target="_blank" rel="noopener">Quero testar: mandar pelo WhatsApp</a> '+
+ '<button class="btn sec" id="cp">Copiar respostas</button> <button class="btn sec" id="re">Refazer</button>'+
+ '<div class="share">Se o WhatsApp não abrir, copie e mande pra quem te passou este link:<pre id="rs">'+esc(resumo)+'</pre></div></div>';
+ e.hidden=false;e.scrollIntoView({behavior:'smooth',block:'start'});
+ $('cp').onclick=()=>{navigator.clipboard?.writeText(resumo).then(()=>{$('cp').textContent='Copiado ✓'},()=>{$('cp').textContent='Selecione o texto abaixo'})};
+ $('re').onclick=()=>{for(const k in A)delete A[k];i=0;tela();window.scrollTo(0,0)}}
+document.addEventListener('click',ev=>{const ch=ev.target.closest('[data-ch]');if(ch){C[ch.dataset.ch]=ch.dataset.v;if(ch.dataset.ch==='vei')C.kml=String(VEI[ch.dataset.v]);mexeu=true;tela();recibo();return}
+ const o=ev.target.closest('.opt');if(o){A[i]=+o.dataset.k;tela();setTimeout(()=>{i++;tela()},220);return}
+ const n=ev.target.closest('[data-nav]');if(!n)return;const v=n.dataset.nav;
+ if(v==='-1'){i=Math.max(0,i-1)}else{if(Q[i].num){A[i]=v==='skip'?'':($('v3').value||'').trim()}i++}tela()});
+document.addEventListener('input',ev=>{const k=ev.target.dataset.c;if(k){C[k]=ev.target.value;mexeu=true;recibo()}});
+tela();recibo();
+}
+</script>
+</body>
+</html>
