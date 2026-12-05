@@ -402,7 +402,8 @@ async function fbTratSalvar(){if(!FBT)return;const{id,st}=FBT;const f=(ADM.fb||[
   f.status=st;f.tratativa=t;f.tratadoEm={toDate:()=>new Date(),seconds:Date.now()/1000};if(!ADM.fbErr[id])delete ADM.fbErr[id];ADM.hist=[...(ADM.hist||[]).filter(x=>x._id!==id),{_id:id,tipo:f.tipo,tela:f.tela,chegouEm:f.criadoEm,tratadoEm:f.tratadoEm,status:st,tratativa:t}];FBT=null;$('#modal').innerHTML='';uso('acoes','fbTratada');render()}
  catch(e){const m='Não consegui salvar ('+((e&&e.code)||'erro')+'). Confira se as regras novas do Firebase foram publicadas.';const x=$('#fbTratErr');if(x)x.textContent=m;if(btn)btn.disabled=false;ADM.fbErr[id]=m}}
 const admSec=(k,tit,n,corpo)=>{const op=admOpen.has(k);return`<button data-act="admTog" data-v="${k}" aria-expanded="${op}" class="card row" style="width:100%;box-sizing:border-box;gap:8px;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:52px"><b style="flex:1;font-size:15px">${tit} (${n})</b><span style="color:var(--mute)">${op?'▴':'▾'}</span></button>${op?`<div class="card" style="padding:2px 14px;margin-top:-6px">${corpo}</div>`:''}`};
-function admVagas(){if(!db)return;const ids=['1','2','3'];Promise.all(ids.map(i=>db.doc('vagas/'+i).get())).then(sn=>{guardaVagas(sn,ids);if(view==='admin')render()}).catch(()=>{})}
+const VAGA_IDS=Array.from({length:20},(_,i)=>String(i+1));let vagaMax=3;
+function admVagas(){if(!db)return;db.collection('vagas').get().then(q=>{const m={};q.docs.forEach(d=>m[d.id]=d);guardaVagas(VAGA_IDS.map(i=>m[i]||{exists:false}),VAGA_IDS);if(view==='admin')render()}).catch(()=>{});db.doc('config/vagas').get().then(x=>{vagaMax=x.exists&&Number.isInteger((x.data()||{}).max)?x.data().max:3;if(view==='admin')render()}).catch(()=>{})}
 let admFbNovos=0,admPendT=0;
 function admPend(){if(!window._admin)return 0;const fbN=ADM.fb?ADM.fb.filter(f=>(f.status||'novo')==='novo').length:admFbNovos;const vg=Object.values(window._vagaDocs||{}).filter(d=>d.n!=='1'&&vagaSt(d)==='pendente').length;return fbN+vg}
 function admPendLoad(){if(!db||!window._admin||Date.now()-admPendT<60000)return;admPendT=Date.now();db.collection('feedback').where('status','==','novo').limit(50).get().then(s=>{admFbNovos=s.size;if(!ADM.fb)render()}).catch(()=>{});admVagas()}
@@ -417,7 +418,8 @@ function vAdmin(){if(!window._admin)return vInicio();const st=ADM.stats||[];cons
  const usuarios=st.map(u=>`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b style="font-size:14px">${esc(u.email||'(sem e-mail)')}</b><span class="small" style="display:block">Vaga ${esc(vg[u._id]||'?')} · ${num0(u.aberturas)} aberturas · ${num0((u.acoes||{}).rotaConcluida)} rotas concluídas</span></span><span class="small">${u.ultimoAcesso?new Date(u.ultimoAcesso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'—'}</span></div>`).join('');
  const cat=[...catTodos].sort((a,b)=>(a.removido?1:0)-(b.removido?1:0)||usoCat(b._id)-usoCat(a._id)||a.nome.localeCompare(b.nome)).map(c=>`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line);${c.removido?'opacity:.55':''}"><span style="flex:1"><b style="font-size:14px">${esc(c.nome)}</b>${c.verificada?' <span class="tag g">✓ verificada</span>':''}${c.removido?' <span class="tag a">removida</span>':''}<span class="small" style="display:block">${esc({pacote:'Pacote',hora:'Hora',bloco:'Bloco'}[c.forma]||'')}${c.cnpj?' · '+esc(c.cnpj):''} · criada pela vaga ${esc(vg[c.criadoPor]||'?')} · usada por ${usoCat(c._id)}</span></span>${c.removido?`<button class="link" data-act="admRest" data-v="${esc(c._id)}">Restaurar</button>`:`<button class="link" style="color:var(--r)" data-act="admRem" data-v="${esc(c._id)}">Remover</button>`}</div>`).join('');
  const ST_TXT={ativo:['Liberado','g'],pendente:['Aguardando aprovação','a'],bloqueado:['Bloqueado','r']};
- const vagasH=Object.values(window._vagaDocs||{}).filter(d=>['1','2','3'].includes(d.n)).sort((a,b)=>a.n.localeCompare(b.n)).map(d=>{const s=vagaSt(d);const t=ST_TXT[s]||[s,'a'];const em=d.email||(st.find(u=>u._id===d.uid)||{}).email||'(sem e-mail)';
+ const vDocs=Object.values(window._vagaDocs||{});const limH=`<div class="row" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b style="font-size:15px">Limite de vagas</b><span class="small" style="display:block">Em uso: ${vDocs.length} de ${vagaMax}${vagaMax>vDocs.length?' · '+(vagaMax-vDocs.length)+' livre'+(vagaMax-vDocs.length>1?'s':''):''}</span></span><button class="btn2" data-act="admLim" data-v="-1" aria-label="Menos uma vaga" style="width:40px;min-height:40px;padding:0" ${vagaMax<=1?'disabled':''}>−</button><b style="font-size:18px;min-width:28px;text-align:center">${vagaMax}</b><button class="btn2" data-act="admLim" data-v="1" aria-label="Mais uma vaga" style="width:40px;min-height:40px;padding:0" ${vagaMax>=20?'disabled':''}>+</button></div><div class="small" style="padding:6px 0">Até 20. Diminuir não tira ninguém: só impede novos cadastros acima do limite.</div>`;
+ const vagasH=limH+vDocs.sort((a,b)=>(+a.n)-(+b.n)).map(d=>{const s=vagaSt(d);const t=ST_TXT[s]||[s,'a'];const em=d.email||(st.find(u=>u._id===d.uid)||{}).email||'(sem e-mail)';
   const bts=d.n==='1'?'<span class="small">Você (administrador)</span>':`${s!=='ativo'?`<button class="link" data-act="admVagaSt" data-k="${esc(d.n)}" data-v="ativo">${s==='pendente'?'Aprovar':'Desbloquear'}</button>`:''}${s!=='bloqueado'?`<button class="link" style="color:var(--r)" data-act="admVagaSt" data-k="${esc(d.n)}" data-v="bloqueado">Bloquear</button>`:''}<button class="link" style="color:var(--r)" data-act="admVagaDel" data-k="${esc(d.n)}">Liberar vaga</button>`;
   return`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><span style="flex:1;min-width:160px"><b style="font-size:14px">${esc(em)}</b><span class="small" style="display:block">Vaga ${esc(d.n)} · <span class="tag ${t[1]}">${esc(t[0])}</span></span></span><span class="row" style="gap:12px">${bts}</span></div>`}).join('');
  const fb=ADM.fb||[];const stOf=f=>f.status||'novo';const novos=fb.filter(f=>stOf(f)==='novo').length;
@@ -816,7 +818,7 @@ async function excluirConta(){const say=t=>{const m=$('#excMsg');if(m)m.textCont
    say('Apagando mensagens e registro de uso…');
    for(const d of (await db.collection('feedback').where('uid','==',u.uid).get({source:'server'})).docs)await d.ref.delete();
    await db.doc('stats/'+u.uid).delete();
-   await db.doc('vagas/'+n).delete();delete window._vagas[u.uid]}
+   await db.doc('vagas/'+n).delete();try{await db.doc('donos/'+u.uid).delete()}catch(e){}delete window._vagas[u.uid]}
   say('Apagando seu login…');await u.delete()}
  catch(e){falhou('A exclusão parou no meio. Confira a internet e toque de novo para terminar.');return}
  try{localStorage.clear()}catch(e){}try{await db.terminate();await db.clearPersistence()}catch(e){}
@@ -925,7 +927,8 @@ document.addEventListener('click',async ev=>{if(OF&&ev.target.classList&&ev.targ
  if(a==='cnpjNome'){const i=cnpjInfo;if(E&&i.st==='ok'){E.nome=tCase(v==='f'?i.fant:i.razao);const x=document.querySelector('[data-xf=nome]');if(x)x.value=E.nome;const c=$('#catBox');if(c)c.innerHTML=catBoxHtml()}return}
  if(a==='admVagaSt'){const n=b.dataset.k,novo=v;const d=(window._vagaDocs||{})[n];if(!d||n==='1')return;const ir=()=>db.doc('vagas/'+n).update({status:novo}).then(()=>{d.status=novo;render()}).catch(()=>{ADM.err='Não consegui mudar a vaga. Confira se as regras novas do Firebase foram publicadas.';render()});
   if(novo==='bloqueado')confirmar('Bloquear '+(d.email||'esta conta')+'? A pessoa perde o acesso ao app na hora, mas os dados dela ficam guardados.',ir,'Bloquear');else ir();return}
- if(a==='admVagaDel'){const n=b.dataset.k;const d=(window._vagaDocs||{})[n];if(!d||n==='1')return;confirmar('Liberar a vaga '+n+' ('+(d.email||'sem e-mail')+')? A pessoa sai do app e a vaga fica livre para outra conta. Se ela entrar de novo, volta como “Aguardando aprovação”.',()=>{db.doc('vagas/'+n).delete().then(()=>{delete window._vagaDocs[n];render()}).catch(()=>{ADM.err='Não consegui liberar a vaga. Confira se as regras novas do Firebase foram publicadas.';render()})},'Liberar');return}
+ if(a==='admLim'){const novo=Math.max(1,Math.min(20,vagaMax+parseInt(v,10)));if(novo===vagaMax)return;const antes=vagaMax;vagaMax=novo;render();db.doc('config/vagas').set({max:novo}).catch(e=>{vagaMax=antes;ADM.err='Não consegui mudar o limite ('+((e&&e.code)||'erro')+'). Confira se as regras novas do Firebase foram publicadas.';render()});return}
+ if(a==='admVagaDel'){const n=b.dataset.k;const d=(window._vagaDocs||{})[n];if(!d||n==='1')return;confirmar('Liberar a vaga '+n+' ('+(d.email||'sem e-mail')+')? A pessoa sai do app e a vaga fica livre para outra conta. Se ela entrar de novo, volta como “Aguardando aprovação”.',()=>{db.doc('donos/'+d.uid).delete().catch(()=>{}).then(()=>db.doc('vagas/'+n).delete()).then(()=>{delete window._vagaDocs[n];render()}).catch(()=>{ADM.err='Não consegui liberar a vaga. Confira se as regras novas do Firebase foram publicadas.';render()})},'Liberar');return}
  if(a==='capiAbrir'){capiAbrir();return}
  if(a==='capiFechar'){capiFechar();return}
  if(a==='capiTipo'){const t=$('#capiTxt')?.value||'';capiTipo=v;capiForm();const n=$('#capiTxt');if(n){n.value=t;n.focus()}return}
@@ -1099,16 +1102,19 @@ function vAguarda(){const T={esgotado:['Vagas preenchidas','O app está em teste
  <div class="col" style="align-items:center"><button class="link" data-act="libSair">Sair da conta</button></div></div>`}
 const vagaSt=d=>(d&&d.status)||'ativo';
 function guardaVagas(snaps,ids){window._vagas={};window._vagaDocs={};snaps.forEach((x,j)=>{if(x.exists){const d=x.data()||{};window._vagas[d.uid]=ids[j];window._vagaDocs[ids[j]]={...d,n:ids[j]}}})}
-async function checkLib(fs,u){const ids=['1','2','3','4','5','6','7','8','9','10'];
- try{const snaps=await Promise.all(ids.map(i=>fs.doc('vagas/'+i).get()));guardaVagas(snaps,ids);
-  window._admin=!!(snaps[0].exists&&(snaps[0].data()||{}).uid===u.uid&&vagaSt(snaps[0].data())==='ativo');
-  const mine=snaps.find(x=>x.exists&&(x.data()||{}).uid===u.uid);
-  if(mine){const st=vagaSt(mine.data());window._vagaStatus=st;if(st==='ativo'){libView='';return true}libView=st==='bloqueado'?'bloqueado':'pendente';return false}
-  for(let j=0;j<ids.length;j++){if(snaps[j].exists)continue;const n=ids[j];
-   try{await fs.doc('vagas/'+n).set({uid:u.uid,em:firebase.firestore.FieldValue.serverTimestamp(),status:n==='1'?'ativo':'pendente',email:u.email||''});
-    if(n==='1'){window._vagaStatus='ativo';window._admin=true;libView='';return true}window._vagaStatus='pendente';libView='pendente';return false}
+async function checkLib(fs,u){
+ const fim=(n,d)=>{window._vagas={[u.uid]:n};window._vagaDocs={[n]:{...d,n}};const st=vagaSt(d);window._vagaStatus=st;window._admin=n==='1'&&st==='ativo';if(st==='ativo'){libView='';return true}libView=st==='bloqueado'?'bloqueado':'pendente';return false};
+ try{const dn=await fs.doc('donos/'+u.uid).get();
+  if(dn.exists){const n=String((dn.data()||{}).n||'');const v=n?await fs.doc('vagas/'+n).get():null;if(v&&v.exists&&(v.data()||{}).uid===u.uid)return fim(n,v.data()||{});
+   try{await fs.doc('donos/'+u.uid).delete()}catch(e){}}
+  const vq=await fs.collection('vagas').get();const vm={};vq.docs.forEach(d=>vm[d.id]=d);const snaps=VAGA_IDS.map(i=>vm[i]||{exists:false,data:()=>({})});const k=snaps.findIndex(x=>x.exists&&(x.data()||{}).uid===u.uid);
+  if(k>=0){const n=VAGA_IDS[k];try{await fs.doc('donos/'+u.uid).set({n})}catch(e){}return fim(n,snaps[k].data()||{})}
+  let max=3;try{const c=await fs.doc('config/vagas').get();if(c.exists&&Number.isInteger((c.data()||{}).max))max=c.data().max}catch(e){}
+  for(let j=0;j<VAGA_IDS.length;j++){const n=VAGA_IDS[j];if(snaps[j].exists)continue;if(n!=='1'&&+n>max)break;
+   const d={uid:u.uid,em:firebase.firestore.FieldValue.serverTimestamp(),status:n==='1'?'ativo':'pendente',email:u.email||''};
+   try{const bt=fs.batch();bt.set(fs.doc('vagas/'+n),d);bt.set(fs.doc('donos/'+u.uid),{n});await bt.commit();return fim(n,d)}
    catch(e){if(e&&e.code!=='permission-denied'){window._vagaStatus='ativo';return true}}}
-  libView='esgotado';return false}catch(e){window._vagaStatus='ativo';return true}}
+  libView='esgotado';return false}catch(e){if(e&&e.code==='permission-denied'){libView='esgotado';return false}window._vagaStatus='ativo';return true}}
 function vLock(){return`<div class="col" style="gap:14px;padding-top:40px;align-items:center;text-align:center"><div style="font:600 24px 'Space Grotesk',sans-serif">Controle de Rotas</div>
  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g)"><path d="M12 11v3m-4-3a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M6 13a6 6 0 0 1 12-2M8.5 18A9 9 0 0 0 10 14v-3a2 2 0 0 1 4 0"/></svg>
  <button class="btn" data-act="bioUnlock" style="max-width:320px">Entrar com a digital</button>
