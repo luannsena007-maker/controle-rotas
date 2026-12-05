@@ -1104,8 +1104,8 @@ const vagaSt=d=>(d&&d.status)||'ativo';
 function guardaVagas(snaps,ids){window._vagas={};window._vagaDocs={};snaps.forEach((x,j)=>{if(x.exists){const d=x.data()||{};window._vagas[d.uid]=ids[j];window._vagaDocs[ids[j]]={...d,n:ids[j]}}})}
 async function checkLib(fs,u){
  const fim=(n,d)=>{window._vagas={[u.uid]:n};window._vagaDocs={[n]:{...d,n}};const st=vagaSt(d);window._vagaStatus=st;window._admin=n==='1'&&st==='ativo';if(st==='ativo'){libView='';return true}libView=st==='bloqueado'?'bloqueado':'pendente';return false};
- try{const dn=await fs.doc('donos/'+u.uid).get();
-  if(dn.exists){const n=String((dn.data()||{}).n||'');const v=n?await fs.doc('vagas/'+n).get():null;if(v&&v.exists&&(v.data()||{}).uid===u.uid)return fim(n,v.data()||{});
+ try{let dn=null;try{dn=await fs.doc('donos/'+u.uid).get()}catch(e){}
+  if(dn&&dn.exists){const n=String((dn.data()||{}).n||'');const v=n?await fs.doc('vagas/'+n).get():null;if(v&&v.exists&&(v.data()||{}).uid===u.uid)return fim(n,v.data()||{});
    try{await fs.doc('donos/'+u.uid).delete()}catch(e){}}
   const vq=await fs.collection('vagas').get();const vm={};vq.docs.forEach(d=>vm[d.id]=d);const snaps=VAGA_IDS.map(i=>vm[i]||{exists:false,data:()=>({})});const k=snaps.findIndex(x=>x.exists&&(x.data()||{}).uid===u.uid);
   if(k>=0){const n=VAGA_IDS[k];try{await fs.doc('donos/'+u.uid).set({n})}catch(e){}return fim(n,snaps[k].data()||{})}
