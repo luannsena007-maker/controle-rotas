@@ -191,6 +191,35 @@ service cloud.firestore {
                     && request.resource.data.tratativa is string && request.resource.data.tratativa.size() <= 500;
     }
 
+    // Respostas do quiz "Quanto sobra da sua rota?" (quiz.html). Aberto sem login e anônimo:
+    // sem nome, e-mail ou telefone. Só cria (nunca altera), com o formato exato; só o administrador lê e apaga.
+    // O id é o código que a pessoa vê depois de enviar (para pedir a exclusão). Apagar depois de 6 meses.
+    function respQuiz(i) {
+      return request.resource.data.r[i] is int && request.resource.data.r[i] >= -1 && request.resource.data.r[i] <= 3;
+    }
+    match /quiz/{id} {
+      allow create: if id.matches('^[A-Z0-9]{8}$')
+                    && request.resource.data.keys().hasOnly(['c', 'd', 'r', 'sem', 'gan', 'km', 'h', 'vei', 'kml', 'pre', 'luc', 'hora', 'v', 't'])
+                    && request.resource.data.keys().hasAll(['c', 'd', 'r', 'sem', 'gan', 'km', 'h', 'vei', 'kml', 'pre', 'luc', 'hora', 'v', 't'])
+                    && request.resource.data.c == id
+                    && request.resource.data.d is string && request.resource.data.d.matches('^[a-z0-9]{12}$')
+                    && request.resource.data.r is list && request.resource.data.r.size() == 7
+                    && respQuiz(0) && respQuiz(1) && respQuiz(3) && respQuiz(4) && respQuiz(5) && respQuiz(6)
+                    && request.resource.data.r[2] == -1
+                    && request.resource.data.sem is number && request.resource.data.sem >= -1 && request.resource.data.sem <= 50000
+                    && request.resource.data.gan is number && request.resource.data.gan >= -1 && request.resource.data.gan <= 10000
+                    && request.resource.data.km is number && request.resource.data.km >= -1 && request.resource.data.km <= 3000
+                    && request.resource.data.h in [4, 6, 8, 10, 12]
+                    && request.resource.data.vei in ['carro', 'moto']
+                    && request.resource.data.kml is number && request.resource.data.kml >= -1 && request.resource.data.kml <= 100
+                    && request.resource.data.pre is number && request.resource.data.pre >= -1 && request.resource.data.pre <= 20
+                    && request.resource.data.luc is number && request.resource.data.luc >= -100000 && request.resource.data.luc <= 100000
+                    && request.resource.data.hora is number && request.resource.data.hora >= -10000 && request.resource.data.hora <= 10000
+                    && request.resource.data.v == 1
+                    && request.resource.data.t == request.time;
+      allow read, delete: if confirmado() && admin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

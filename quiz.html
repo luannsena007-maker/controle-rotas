@@ -2,11 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src https://firestore.googleapis.com https://www.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="7 perguntas rápidas e a conta da sua última rota: quanto sobra de verdade depois da gasolina.">
 <meta name="robots" content="noindex">
 <title>Quanto sobra da rota</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, de entregador para entregador
@@ -109,68 +109,21 @@ button,input{font:inherit;color:inherit}
 .share{margin-top:14px;font-size:14px;color:#bfe8d6}
 .share pre{white-space:pre-wrap;background:#083b2e;border-radius:12px;padding:12px;color:#e9f7f0;font:14px/1.5 Inter,sans-serif;margin:8px 0 0}
 .priv{font-size:13px;color:var(--mute);margin-top:14px}
+.intro{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.intro dl{margin:0;display:grid;gap:10px}.intro dt{font-weight:600}.intro dd{margin:2px 0 0;color:var(--mute)}
+.col2{background:#083b2e;border-radius:14px;padding:16px;margin-top:16px}
+.col2 h3{margin:0;font:600 17px 'Space Grotesk',Inter,sans-serif}
+.col2 label{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:15px;color:#e9f7f0;cursor:pointer}
+.col2 input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#f2b64e}
+.col2 .st{font-size:14px;color:#bfe8d6;margin:10px 0 0}.col2 .st.er{color:#ffb4a8}
+.cod{font:700 22px 'Space Grotesk',monospace;letter-spacing:.08em;color:#fff;background:#0b4f3d;border-radius:8px;padding:2px 10px;display:inline-block;margin-top:6px}
 </style>
 <section class="end" id="end" hidden></section>
-<p class="priv" style="max-width:1080px;margin:0 auto;padding:0 max(5vw,16px) 28px">Suas respostas ficam só no seu celular. Nada é enviado, a não ser que você toque em mandar pelo WhatsApp.</p>
+<p class="priv" style="max-width:1080px;margin:0 auto;padding:0 max(5vw,16px) 28px">Suas respostas ficam no seu celular. Só são enviadas se você autorizar no final.</p>
 
-<script>
-{
-const Q=[
- {t:'Quantos dias por semana você roda?',o:['1 a 2 dias','3 a 4 dias','5 dias ou mais']},
- {t:'Você anota o que ganha?',o:['Não anoto','Só de cabeça','Caderno ou planilha','Uso um app'],dk:[0,1]},
- {t:'Quanto você recebeu na última semana?',num:true,help:'Pode ser um valor aproximado. Se preferir, pule.'},
- {t:'Você sabe quanto gastou de combustível nessa semana?',o:['Sei certinho','Mais ou menos','Não faço ideia'],dk:[1,2]},
- {t:'Quanto sobra por hora, contando de sair de casa até voltar?',o:['Sei','Tenho um chute','Nunca pensei nisso'],dk:[1,2]},
- {t:'Qual empresa ou rota te dá mais lucro de verdade?',o:['Sei com certeza','Acho que sei','Não sei'],dk:[1,2]},
- {t:'Já recebeu pagamento errado ou faltando?',o:['Sim','Não','Não tenho como conferir'],dk:[2]},
- {t:'Agora a conta da sua última rota',calc:true,help:'Só 2 números e 2 toques. Pode ser aproximado.'}
-];
-const A={};let i=0;
-const VEI={carro:11,moto:35};const C={gan:'180',km:'120',kml:'11',pre:'6,55',h:'8',vei:'carro'};let mexeu=false;
-const $=id=>document.getElementById(id);
-const num=s=>{const v=parseFloat(String(s||'').replace(/\./g,'').replace(',','.'));return isFinite(v)?v:NaN};
-const brl=v=>isFinite(v)?v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'–';
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function road(){const n=Q.length,r=$('road');const p=Math.min(i,n)/n*100;
- r.innerHTML='<div class="ln"></div><div class="fill" style="width:'+p+'%"></div>'+Q.map((_,k)=>'<div class="st'+(k<i?' ok':'')+'" style="left:'+((k+1)/n*100)+'%"></div>').join('')+
- '<div class="car" style="left:'+Math.max(2,p)+'%"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 15l2-6h11l3 4h2v2" fill="none" stroke="#0b4f3d" stroke-width="2.2" stroke-linejoin="round"/><circle cx="7.5" cy="16.5" r="2" fill="#0b4f3d"/><circle cx="17" cy="16.5" r="2" fill="#0b4f3d"/></svg></div>'}
-function conta(){const g=num(C.gan),km=num(C.km),kml=num(C.kml),pr=num(C.pre),h=num(C.h);
- const comb=km>0&&kml>0&&pr>0?km/kml*pr:NaN;const luc=g-comb;return{g,comb,luc,hora:h>0?luc/h:NaN,km,kml,pr}}
-function recibo(){const c=conta();$('rcT').textContent=mexeu?'Comprovante da sua rota':'Comprovante da rota · exemplo';
- $('rGan').textContent=brl(c.g);$('rCombL').textContent='Combustível'+(isFinite(c.km)&&isFinite(c.kml)?' ('+c.km.toLocaleString('pt-BR')+' km ÷ '+c.kml.toLocaleString('pt-BR')+' km/l)':'');
- $('rComb').textContent=isFinite(c.comb)?'− '+brl(c.comb):'–';$('rLuc').textContent=brl(c.luc);$('rHora').textContent=brl(c.hora);
- const pc=c.g>0&&isFinite(c.comb)?Math.max(0,Math.min(100,c.luc/c.g*100)):0;$('rBar').style.width=pc+'%';
- $('rPct1').textContent=c.g>0?'sobra '+Math.round(pc)+'%':'';$('rPct2').textContent=c.g>0?'gasolina '+Math.round(100-pc)+'%':''}
-function tela(){road();const q=Q[i],el=$('q');
- if(!q){el.innerHTML='';fim();return}
- let h='<div class="n">Pergunta '+(i+1)+' de '+Q.length+'</div><h2>'+q.t+'</h2>'+(q.help?'<p class="help">'+q.help+'</p>':'');
- if(q.o)h+='<div class="opts">'+q.o.map((t,k)=>'<button class="opt'+(A[i]===k?' on':'')+'" data-k="'+k+'"><b>'+'abcd'[k]+'</b><span>'+t+'</span></button>').join('')+'</div>';
- if(q.num)h+='<div class="grid2" style="grid-template-columns:minmax(0,1fr)"><label class="f">Valor em reais<input id="v3" inputmode="decimal" placeholder="Ex.: 900" value="'+esc(A[i]||'')+'"></label></div>';
- if(q.calc)h+='<div class="grid2">'+[['gan','Quanto recebeu (R$)'],['km','Km rodados']].map(([k,l])=>'<label class="f">'+l+'<input id="c_'+k+'" data-c="'+k+'" inputmode="decimal" value="'+esc(C[k])+'"></label>').join('')+'</div>'+
-  '<div class="f" style="margin-top:16px">Quantas horas, de sair até voltar?</div><div class="chips">'+['4','6','8','10','12'].map(v=>'<button class="chip'+(C.h===v?' on':'')+'" data-ch="h" data-v="'+v+'">'+v+' h</button>').join('')+'</div>'+
-  '<div class="f" style="margin-top:14px">Seu veículo</div><div class="chips">'+[['carro','Carro'],['moto','Moto']].map(([v,l])=>'<button class="chip'+(C.vei===v?' on':'')+'" data-ch="vei" data-v="'+v+'">'+l+'</button>').join('')+'</div>'+
-  '<details class="aj"><summary>Ajustar consumo e preço do litro</summary><div class="grid2">'+[['kml','Km por litro'],['pre','Preço do litro (R$)']].map(([k,l])=>'<label class="f">'+l+'<input id="c_'+k+'" data-c="'+k+'" inputmode="decimal" value="'+esc(C[k])+'"></label>').join('')+'</div><p class="ex">Já vem com a média de um carro popular (11 km/l) ou moto (35 km/l) e o preço médio da gasolina no DF em novembro de 2026 (R$ 6,55, ANP).</p></details>';
- h+='<div class="nav">'+(i>0?'<button class="btn sec" data-nav="-1">Voltar</button>':'')+(q.num?'<button class="btn sec" data-nav="skip">Pular</button>':'')+(q.o?'':'<button class="btn" data-nav="1">'+(q.calc?'Ver meu resultado':'Continuar')+'</button>')+'</div>';
- el.innerHTML=h;$('end').hidden=true}
-function fim(){const dk=Q.reduce((s,q,k)=>s+(q.dk&&q.dk.includes(A[k])?1:0),0);const c=conta();const e=$('end');
- const tit=dk>=2?'Muita coisa ainda está no chute':dk===1?'Você já controla bastante coisa':'Você é dos organizados';
- const txt=dk>=2?'Em '+dk+' perguntas você respondeu que não sabe, chuta ou não tem como conferir. Eu também era assim. É justamente isso que o app responde sozinho: quanto sobra de verdade, por hora e por empresa, e o que falta receber.':
-  dk===1?'Só em uma pergunta ficou no chute. O app pode tirar essa dúvida e ainda guardar tudo pra você, sem caderno.':'Mesmo assim, o app faz as contas por você: lucro por hora, por empresa e o que falta receber, sem caderno nem planilha.';
- const resumo=['Fiz o quiz do app de rotas:',...Q.slice(0,7).map((q,k)=>'• '+q.t+' '+(q.o?(q.o[A[k]]||'–'):(A[k]?'R$ '+A[k]:'prefiro não dizer'))),'Minha última rota: sobrou '+brl(c.luc)+(isFinite(c.hora)?' ('+brl(c.hora)+' por hora)':''),'Quero testar o app!'].join('\n');
- e.innerHTML='<div class="msg"><h2>'+tit+'</h2><p>'+txt+'</p><p>Na sua última rota sobraram <b>'+esc(brl(c.luc))+'</b>'+(isFinite(c.hora)?', ou <b>'+esc(brl(c.hora))+' por hora</b>':'')+'.</p>'+
- '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/?text='+encodeURIComponent(resumo)+'" target="_blank" rel="noopener">Quero testar: mandar pelo WhatsApp</a> '+
- '<button class="btn sec" id="cp">Copiar respostas</button> <button class="btn sec" id="re">Refazer</button>'+
- '<div class="share">Se o WhatsApp não abrir, copie e mande pra quem te passou este link:<pre id="rs">'+esc(resumo)+'</pre></div></div>';
- e.hidden=false;e.scrollIntoView({behavior:'smooth',block:'start'});
- $('cp').onclick=()=>{navigator.clipboard?.writeText(resumo).then(()=>{$('cp').textContent='Copiado ✓'},()=>{$('cp').textContent='Selecione o texto abaixo'})};
- $('re').onclick=()=>{for(const k in A)delete A[k];i=0;tela();window.scrollTo(0,0)}}
-document.addEventListener('click',ev=>{const ch=ev.target.closest('[data-ch]');if(ch){C[ch.dataset.ch]=ch.dataset.v;if(ch.dataset.ch==='vei')C.kml=String(VEI[ch.dataset.v]);mexeu=true;tela();recibo();return}
- const o=ev.target.closest('.opt');if(o){A[i]=+o.dataset.k;tela();setTimeout(()=>{i++;tela()},220);return}
- const n=ev.target.closest('[data-nav]');if(!n)return;const v=n.dataset.nav;
- if(v==='-1'){i=Math.max(0,i-1)}else{if(Q[i].num){A[i]=v==='skip'?'':($('v3').value||'').trim()}i++}tela()});
-document.addEventListener('input',ev=>{const k=ev.target.dataset.c;if(k){C[k]=ev.target.value;mexeu=true;recibo()}});
-tela();recibo();
-}
-</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="quiz.js?v=2"></script>
 </body>
 </html>
