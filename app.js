@@ -283,7 +283,10 @@ function vInicio(){
  <div class="row mute" style="flex-wrap:wrap;gap:4px 16px;margin-top:2px"><span>Ganho total <b style="color:var(--ink)">${brl(T.rec)}</b></span><span>Combustível <b style="color:var(--ink)">${brl(T.comb)}</b></span><span>${T.n} rota${T.n===1?'':'s'}</span></div>
  ${meta>0?`<div class="bar" style="height:14px;border-radius:7px;margin-top:12px"><div style="width:${(pct*100).toFixed(1)}%;background:var(--g)"></div></div><div class="small" style="margin-top:6px">${cardOff?(T.luc>=meta?'Meta batida':'Ficou faltando '+brl(meta-T.luc)):(T.luc>=meta?'Meta batida!':'Faltam '+brl(meta-T.luc)+' para a meta '+(pMain==='mes'?'do mês':'da semana'))}</div>${!cardOff&&pMain==='mes'&&T.luc<meta?(()=>{const fim=periodo('mes')[1];const dias=Math.round((new Date(fim+'T12:00:00')-new Date(hoje()+'T12:00:00'))/864e5)+1;const sem=Math.max(1,dias/7);return`<div class="small" style="margin-top:2px;color:var(--g2)">≈ ${brl((meta-T.luc)/sem)} por semana até ${esc(dataBR(fim).slice(0,5))}</div>`})():''}`:`<div class="small" style="margin-top:8px"><a href="#ajustes" style="color:var(--g)">Defina sua meta de lucro</a> para acompanhar aqui.</div>`}${mOff>0&&cardOff<mOff?`<div class="row" style="margin-top:10px;gap:8px"><span class="small" style="flex:1">‹ arraste para ver ${({mes:'o mês anterior',semana:'semanas anteriores',dia:'o dia anterior'})[pMain]}</span><span class="row" aria-hidden="true" style="gap:4px">${Array.from({length:nDots},(_,k)=>nDots-1-k).map(k=>`<span style="height:6px;border-radius:3px;width:${k===dPos?14:6}px;background:${k===dPos?'var(--g)':'var(--line2)'}"></span>`).join('')}</span></div>`:''}${cardOff?`<div style="text-align:center;margin-top:8px"><button class="link" data-act="cardHoje">Voltar para ${nomeP[1]}</button></div>`:''}</div>
  <div class="grid2" style="margin-top:10px;align-items:stretch"><button class="card" data-act="swap" style="margin:0;text-align:left;font:inherit;color:var(--ink)"><div class="small">Lucro ${PER[pSmall][1]}</div><div class="small" style="color:var(--g2)">${perTxt(pSmall)}</div><div class="num" style="font-size:20px">${brl(t2.luc)}</div>${meta2>0?`<div class="bar" style="height:6px;margin-top:8px"><div style="width:${(Math.max(0,Math.min(1,t2.luc/meta2))*100).toFixed(1)}%;background:var(--g)"></div></div><div class="small" style="margin-top:6px">${t2.luc>=meta2?'Meta batida!':'Faltam '+brl(meta2-t2.luc)}</div>`:''}<div class="small" style="margin-top:4px">Toque para destacar</div></button>
- <a href="#pagamentos" class="card" style="margin:0;text-decoration:none;color:var(--ink)"><div class="small">A receber</div><div class="num" style="font-size:20px">${brl(pg.aReceber)}</div><div class="small" style="margin-top:6px">${pg.prox?'Próximo: '+esc(pg.prox):'Ver pagamentos'}</div></a></div>${(()=>{if(cardOff)return'';const G=metaGuia();if(!G||G.batida)return'';const t=G.muito?'Semana: falta muito. Para a próxima, ≈ '+brl(G.proxRota)+' por rota':'Semana: ≈ '+G.rest+' rota'+(G.rest>1?'s':'')+' de '+brl(G.lr)+' de lucro';return`<button class="card row" data-act="ofAbrir" style="width:100%;font:inherit;margin-top:10px;padding:10px 14px;background:var(--gbg);color:var(--g2);border-color:transparent;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span style="flex:1;text-align:left;font-size:14px">${t}</span><span aria-hidden="true">›</span></button>`})()}
+ <a href="#pagamentos" class="card" style="margin:0;text-decoration:none;color:var(--ink)"><div class="small">A receber</div><div class="num" style="font-size:20px">${brl(pg.aReceber)}</div><div class="small" style="margin-top:6px">${pg.prox?'Próximo: '+esc(pg.prox):'Ver pagamentos'}</div></a></div>${(()=>{if(cardOff)return'';const dom=isDomingo(hoje())&&rotas.some(r=>r.status==='fechada'&&r.data===hoje());const px=dom&&dicaSem!=='esta';
+ const G=metaGuia(null,px?addDias(hoje(),1):null);if(!G||(G.batida&&!dom))return'';
+ const t=px?(G.batida?'Próxima semana: meta já coberta':'Próxima semana: ≈ '+G.rest+' rota'+(G.rest>1?'s':'')+' de '+brl(G.lr)+' de lucro'):G.batida?'Meta da semana batida':G.muito?'Semana: falta muito. Para a próxima, ≈ '+brl(G.proxRota)+' por rota':'Semana: ≈ '+G.rest+' rota'+(G.rest>1?'s':'')+' de '+brl(G.lr)+' de lucro';
+ return`<button class="card row" data-act="ofAbrir" data-v="${px?'prox':''}" style="width:100%;font:inherit;margin-top:10px;padding:10px 14px;background:var(--gbg);color:var(--g2);border-color:transparent;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span style="flex:1;text-align:left;font-size:14px">${t}</span><span aria-hidden="true">›</span></button>${dom?`<div style="text-align:right"><button class="link small" data-act="dicaSem" style="min-height:32px">${px?'ver esta semana':'ver próxima semana'}</button></div>`:''}`})()}
  ${pg.nfVal>0?`<div class="banner a" style="margin-top:10px"><span style="flex:1">Notas a enviar: ${pg.nfN} · <b>${brl(pg.nfVal)}</b></span></div>`:''}
  <button class="card row" data-act="histTog" aria-expanded="${histOpen}" style="width:100%;font:inherit;color:var(--ink);margin-top:14px"><b style="flex:1;text-align:left;font-family:'Space Grotesk',sans-serif">Histórico de rotas</b><span class="small">${fe.length} rota${fe.length===1?'':'s'}</span><span style="color:var(--mute)">${histOpen?'▴':'▾'}</span></button>
  ${histOpen?`<div class="card list" style="padding:2px 14px;margin-top:6px">${ult.length?ult.map(itemRota).join(''):`<p class="mute">${(!loaded.r&&!offline)?'Carregando…':'Nenhuma rota concluída ainda.'}</p>`}${fe.length>5?`<a href="#rotas" class="btn2" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);margin:10px 0">Ver mais (${fe.length-5})</a>`:''}</div>`:''}`}
@@ -518,7 +521,7 @@ function vRota(){
  if(!cur){const a=rotas.find(r=>r.status==='aberta');if(a)cur=JSON.parse(JSON.stringify(a))}
  if(cur)return vRotaAberta();
  return vRotaInicio()}
-let OF=null;
+let OF=null,dicaSem=null;
 function ofHoras(r,c){const e=r.etapas||{};let h=(durMin(e.casa?.hora,e.retorno?.hora)-(c.pzMin||0))/60;if(isFinite(h)&&h>0&&h<20)return h;
  if(r.forma==='bloco'){h=durMin(r.bloco?.inicio,r.bloco?.fim)/60;if(isFinite(h)&&h>0)return h}if(dec(r.horasBloco)>0)return dec(r.horasBloco);h=c.tRota/60;return isFinite(h)&&h>0?h:NaN}
 function ofBase(lista){const lim=addDias(hoje(),-60);const rec=lista.filter(r=>r.data>=lim);return rec.length>=3?rec:lista}
@@ -538,30 +541,32 @@ function ofStats(empId){const fe=rotas.filter(r=>r.status==='fechada'&&r.data);c
   if(isFinite(ex0))return{h:hb+ex0,txt:fmt1(hb)+' h de bloco + '+fmt1(ex0)+' h de deslocamento (média)'};return{h:hb,txt:fmt1(hb)+' h de bloco'}};
  const proprio=emp.length>0;const kmMed=proprio&&isFinite(avg(emp,'km'))?avg(emp,'km'):avg(all,'km');
  return{med,kmMed,hMed:proprio?avg(emp,'h'):avg(all,'h'),hPac,proprio,blocoH,n:all.length}}
-function ofCalc(){const emp=getEmp(OF.empId);if(!emp)return null;const st=ofStats(emp.id);const fu=fuelAt(hoje());const ck=fu.preco/fu.consumo;
- let gan=NaN,h=NaN,hEst=false,vu=valorDia(emp,hoje());if(!isFinite(vu))vu=dec(OF.vu);
+function ofCalc(){const emp=getEmp(OF.empId);if(!emp)return null;const st=ofStats(emp.id);const dt=OF.dt||hoje();const fu=fuelAt(dt);const ck=fu.preco/fu.consumo;
+ let gan=NaN,h=NaN,hEst=false,vu=OF.vu!==''&&OF.vu!=null?dec(OF.vu):valorDia(emp,dt);
  let hTxt='';if(emp.forma==='bloco'){gan=dec(OF.v);const bh=st.blocoH(OF.h);h=bh.h;hTxt=bh.txt}
  else if(emp.forma==='pacote'){const p=num(OF.p);gan=p*vu;h=p>0&&isFinite(st.hPac)?p*st.hPac:st.hMed;hEst=true}
  else{h=dec(OF.hr);gan=h*vu}
  let aux=0;if(emp.auxAtivo){const av=dec(emp.auxValor);aux=emp.auxTipo==='km'?(isFinite(st.kmMed)?st.kmMed:0)*(av||0):(av||0)}
  const g=isFinite(st.kmMed)&&isFinite(ck)?st.kmMed*ck:0;const l=(isFinite(gan)?gan:0)+aux-g;return{emp,st,ck,gan,aux,g,h,hEst,l,lh:h>0?l/h:NaN,vu,hTxt}}
-function metaGuia(nr){const S=metaPara('semana');if(!(S>0))return null;const fe=rotas.filter(r=>r.status==='fechada');if(fe.length<10)return null;
- const T=totais('semana',0);const falta=Math.round((S-T.luc)*100)/100;if(falta<=0)return{batida:true,S};
+function metaGuia(nr,dt){const S=metaPara('semana');if(!(S>0))return null;const fe=rotas.filter(r=>r.status==='fechada');if(fe.length<10)return null;
+ const b0=periodo('semana')[1];const d=dt||hoje();const prox=d>b0;const[pa,pb]=periodo('semana',d);
+ const T=prox?{luc:0,n:0}:totais('semana',0);const falta=Math.round((S-T.luc)*100)/100;if(falta<=0)return{batida:true,S,prox,pa,pb};
  const sem=[1,2,3,4].map(k=>{const[a,b]=periodo('semana',refOff('semana',k));return fe.filter(r=>r.data>=a&&r.data<=b).length});const comR=sem.filter(n=>n>0);const media=comR.length?comR.reduce((a,b)=>a+b,0)/comR.length:3;
  const auto=Math.max(1,Math.round(media)-T.n);const rest=nr>0?nr:auto;const lr=falta/rest;
  const lucs=ofBase(fe).map(r=>calc(r).lucro).filter(x=>isFinite(x)&&x>0);const lmed=lucs.length?lucs.reduce((a,b)=>a+b,0)/lucs.length:NaN;
- const proxRota=media>0?S/media:NaN;const muito=isFinite(lmed)&&lr>lmed*2.5;return{S,falta,rest,auto,lr,lmed,muito,proxRota,feitas:T.n}}
-function metaBox(x){if(!x)return'';const G=metaGuia(OF&&OF.nr);if(!G)return'';
+ const proxRota=media>0?S/media:NaN;const muito=isFinite(lmed)&&lr>lmed*2.5;return{S,falta,rest,auto,lr,lmed,muito,proxRota,feitas:T.n,prox,pa,pb}}
+function metaNome(G){return G.prox?'Meta da próxima semana':'Meta da semana'}
+function metaBox(x){if(!x)return'';const G=metaGuia(OF&&OF.nr,OF&&OF.dt);if(!G)return'';
  if(G.batida)return`<div class="banner g" style="margin:0"><span style="flex:1">Meta da semana batida! O que fizer agora é lucro extra.</span></div>`;
- const box=(h)=>`<div style="background:var(--gbg);border-radius:12px;padding:10px 12px;color:var(--g2)">${h}</div>`;
  const ln=(a,b)=>`<div class="row small" style="justify-content:space-between;border-top:1px solid #9FE1CB;padding:5px 0;color:var(--g2)"><span>${a}</span><span>${b}</span></div>`;
- const extra=x.g-x.aux;let tit='',sub='';const need=G.lr+extra;
- if(x.emp.forma==='bloco'){tit='Aceite a partir de '+brl(Math.ceil(need));const hh=Math.floor(OF.h),mm=Math.round((OF.h-hh)*60);sub='bruto por bloco de '+hh+'h'+(mm?String(mm).padStart(2,'0'):'')}
- else if(isFinite(x.vu)&&x.vu>0){if(x.emp.forma==='pacote'){tit='Faça pelo menos '+Math.ceil(need/x.vu)+' pacotes';sub='a '+brl(x.vu)+' por pacote'}else{const h=Math.ceil(need/x.vu*2)/2;tit='Faça pelo menos '+fmt1(h).replace(/,0$/,'')+'h';sub='a '+brl(x.vu)+' por hora'}}
- else{tit='Precisa de '+brl(Math.ceil(need))+' de ganho';sub='nesta rota'}
- return box(`<div class="small">Para bater a meta da semana</div>${G.muito?`<b style="font-size:15px">Falta muito para ${G.rest} rota${G.rest>1?'s':''}: ${brl(G.lr)} de lucro em cada.</b><div class="small">Aumente as rotas abaixo, ou mire na próxima semana: ≈ ${brl(G.proxRota)} por rota.</div>`:`<b style="font-size:18px">${tit}</b><div class="small">${sub}</div>`}
- ${ln('Falta para a meta',brl(G.falta))}<div class="row small" style="justify-content:space-between;border-top:1px solid #9FE1CB;padding:3px 0;color:var(--g2)"><span>Rotas que faltam na semana</span><span class="row" style="gap:6px"><button class="btn2" data-act="ofNr" data-v="-1" aria-label="Menos uma rota" style="width:32px;min-height:32px;padding:0">−</button><b>${G.rest}</b><button class="btn2" data-act="ofNr" data-v="1" aria-label="Mais uma rota" style="width:32px;min-height:32px;padding:0">+</button></span></div>
- ${ln('Lucro por rota',brl(G.lr))}${x.g>0?ln('Gasolina média'+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km)':''),'+ '+brl(x.g)):''}${x.aux>0?ln('Auxílio médio','− '+brl(x.aux)):''}`)}
+ const extra=x.g-x.aux;let tit='';const need=G.lr+extra;
+ if(G.muito)tit='falta muito: '+brl(G.lr)+' de lucro por rota';
+ else if(x.emp.forma==='bloco')tit='aceite a partir de '+brl(Math.ceil(need));
+ else if(isFinite(x.vu)&&x.vu>0){if(x.emp.forma==='pacote')tit='faça pelo menos '+Math.ceil(need/x.vu)+' pacotes';else{const h=Math.ceil(need/x.vu*2)/2;tit='faça pelo menos '+fmt1(h).replace(/,0$/,'')+'h'}}
+ else tit='precisa de '+brl(Math.ceil(need))+' de ganho';
+ const step=`<div class="row small" style="justify-content:space-between;border-top:1px solid #9FE1CB;padding:3px 0;color:var(--g2)"><span>Rotas na semana</span><span class="row" style="gap:6px"><button class="btn2" data-act="ofNr" data-v="-1" aria-label="Menos uma rota" style="width:32px;min-height:32px;padding:0">−</button><b>${G.rest}</b><button class="btn2" data-act="ofNr" data-v="1" aria-label="Mais uma rota" style="width:32px;min-height:32px;padding:0">+</button></span></div>`;
+ const det=OF.exp?ln(G.prox?'Meta da semana ('+dataBR(G.pa).slice(0,5)+' a '+dataBR(G.pb).slice(0,5)+')':'Falta para a meta',brl(G.falta))+ln('Lucro por rota',brl(G.lr))+(x.g>0?ln('Gasolina média'+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km)':''),'+ '+brl(x.g)):'')+(x.aux>0?ln('Auxílio médio','− '+brl(x.aux)):'')+(G.muito?`<div class="small" style="padding-top:5px">Aumente as rotas, ou mire na próxima semana: ≈ ${brl(G.proxRota)} por rota.</div>`:''):'';
+ return`<div style="background:var(--gbg);border-radius:12px;padding:10px 12px;color:var(--g2)"><button data-act="ofExp" aria-expanded="${OF.exp?'true':'false'}" style="all:unset;cursor:pointer;display:flex;gap:8px;align-items:center;width:100%;padding-bottom:6px"><span style="flex:1;font-size:14px"><b>${metaNome(G)}:</b> ${tit}</span><span aria-hidden="true" style="transform:rotate(${OF.exp?'180':'0'}deg)">⌄</span></button>${step}${det}</div>`}
 function ofResHtml(){const x=ofCalc();if(!x)return'';const{st}=x;let bg,c,t;
  if(!(x.gan>0)||!(x.h>0)){bg='var(--bg)';c='var(--mute)';t='Preencha a oferta.'}
  else if(!isFinite(st.med)){bg='var(--bg)';c='var(--ink)';t='Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h). Registre mais rotas para comparar com a sua média.'}
@@ -569,17 +574,37 @@ function ofResHtml(){const x=ofCalc();if(!x)return'';const{st}=x;let bg,c,t;
  else if(x.lh>=st.med*0.9){bg='#FFF4DC';c='#7A5200';t='<b>Na média.</b> Sobra '+brl(x.l)+' ('+brl(x.lh)+'/h).'}
  else{bg='#FCE8E6';c='#8C2B22';t='<b>Abaixo da sua média.</b> Sobra '+brl(Math.max(x.l,0))+' ('+brl(Math.max(x.lh,0))+'/h).'}
  const det=x.gan>0&&x.h>0?'Ganho '+brl(x.gan)+(x.aux>0?' + auxílio '+brl(x.aux):'')+' − gasolina '+brl(x.g)+(isFinite(x.st.kmMed)?' ('+Math.round(x.st.kmMed)+' km em média '+(st.proprio?'nas suas rotas dessa empresa':'nas suas rotas; essa empresa ainda não tem rotas')+')':'')+' · '+(x.emp.forma==='bloco'?x.hTxt:fmt1(x.h)+' h'+(x.hEst?' estimadas pelo seu histórico':'')):'';
- const G=x.gan>0?metaGuia(OF&&OF.nr):null;const mt=G&&!G.batida&&!G.muito?(x.l>=G.lr?'<div class="small" style="margin-top:6px;color:var(--g2)">✓ Atinge o mínimo para a meta da semana ('+brl(G.lr)+' de lucro por rota).</div>':'<div class="small" style="margin-top:6px;color:#8C2B22">Abaixo do mínimo para a meta da semana: precisa sobrar '+brl(G.lr)+' por rota.</div>'):'';
+ const G=x.gan>0?metaGuia(OF&&OF.nr,OF&&OF.dt):null;const qual=G&&G.prox?'da próxima semana':'da semana';const mt=G&&!G.batida&&!G.muito?(x.l>=G.lr?'<div class="small" style="margin-top:6px;color:var(--g2)">✓ Atinge o mínimo para a meta '+qual+' ('+brl(G.lr)+' de lucro por rota).</div>':'<div class="small" style="margin-top:6px;color:#8C2B22">Abaixo do mínimo para a meta '+qual+': precisa sobrar '+brl(G.lr)+' por rota.</div>'):'';
  return`<div style="border-radius:12px;padding:12px;background:${bg};color:${c}">${t}</div>${mt}<div class="small" style="margin-top:8px">${esc(det)}</div>`}
-function ofSheet(){const x=ofCalc();const emp=x?.emp;const ch=(on,act,v,lb)=>`<button class="chip ${on?'on':''}" data-act="${act}" data-v="${esc(v)}">${esc(lb)}</button>`;let campos='';
- if(emp){if(emp.forma==='bloco')campos=`<div class="grid2"><label class="f">Valor do bloco (R$)<input inputmode="decimal" data-of="v" value="${esc(OF.v)}" placeholder="150,00"></label><div class="col" style="gap:6px"><div class="small">Duração</div><div class="chips sm">${[...new Set([2,3,3.5,4,4.5,5,6,...(emp.horarios||[]).map(x=>{const[i,f]=String(x).split('-');return Math.round(durMin(i,f)/60*4)/4}),...rotas.filter(r=>r.empresaId===emp.id&&r.bloco).map(r=>Math.round(durMin(r.bloco.inicio,r.bloco.fim)/60*4)/4)].filter(h=>h>0&&h<=12))].sort((x,y)=>x-y).map(h=>{const hh=Math.floor(h),mm=Math.round((h-hh)*60);return ch(OF.h===h,'ofH',h,hh+'h'+(mm?String(mm).padStart(2,'0'):''))}).join('')}</div></div></div>`;
-  else if(emp.forma==='pacote')campos=`<label class="f">Quantos pacotes?<input inputmode="numeric" data-of="p" value="${esc(OF.p)}" placeholder="100"></label>`;
-  else campos=`<label class="f">Quantas horas?<input inputmode="decimal" data-of="hr" value="${esc(OF.hr)}" placeholder="4"></label>`;
-  if(emp.forma!=='bloco')campos+=isFinite(valorDia(emp,hoje()))?`<div class="small">${brl(valorDia(emp,hoje()))} por ${emp.forma==='pacote'?'pacote':'hora'}${emp.auxAtivo?' + auxílio':''} (do cadastro)</div>`:`<label class="f">Valor por ${emp.forma==='pacote'?'pacote':'hora'} (R$)<input inputmode="decimal" data-of="vu" value="${esc(OF.vu||'')}"></label>`}
- const med=x&&isFinite(x.st.med)?`<div class="small" style="border-top:1px solid var(--line);padding-top:8px">Sua média: <b>${brl(x.st.med)}/h</b> de lucro nas rotas dos últimos 60 dias, todas as empresas.</div>`:'';
- $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Calculadora de ofertas"><div class="sheet col"><b style="font:600 18px 'Space Grotesk',sans-serif">Calculadora de ofertas</b>
- <div class="col" style="gap:6px"><div class="small">Empresa</div><div class="chips sm">${empresas.map(e=>ch(e.id===OF.empId,'ofEmp',e.id,e.nome)).join('')}</div></div>${campos}${metaBox(x)}<div id="ofRes">${ofResHtml()}</div>${med}
- <button class="link" data-act="ofFechar" style="align-self:center">Fechar</button></div></div>`}
+function ofHLabel(h){const hh=Math.floor(h),mm=Math.round((h-hh)*60);return hh+'h'+(mm?String(mm).padStart(2,'0'):'')}
+function ofDiaTxt(d){const w=new Date(d+'T12:00:00').getDay();return DIAS[w]+' '+dataBR(d).slice(0,5)}
+function ofSheet(){const emp=getEmp(OF.empId);const ch=(on,act,v,lb)=>`<button class="chip ${on?'on':''}" data-act="${act}" data-v="${esc(v)}">${esc(lb)}</button>`;
+ const S=OF.step;const un=emp?(emp.forma==='pacote'?'pacote':'hora'):'';let body='',tit='';
+ const err=OF.err?`<div class="small" style="color:#8C2B22">${esc(OF.err)}</div>`:'';
+ const cont=(lb)=>`<button class="btn" data-act="ofCont">${lb||'Continuar'}</button>`;
+ if(S===1){tit='Para qual empresa é a oferta?';body=`<div class="chips">${empresas.map(e=>ch(e.id===OF.empId,'ofEmp',e.id,e.nome)).join('')}</div>`}
+ else if(S===2){tit='Para quando?';const am=addDias(hoje(),1);const qual=OF.dt===hoje()?'h':OF.dt===am&&!OF.outra?'a':'o';
+  const prox=OF.dt>periodo('semana')[1];const vd=emp&&emp.forma!=='bloco'?valorDia(emp,OF.dt):NaN;const fer=emp&&emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===OF.dt);
+  const nota=[ofDiaTxt(OF.dt),fer?'feriado':(isDomingo(OF.dt)&&emp&&isFinite(dec(emp.valorDomingo))&&emp.forma!=='bloco'?'tarifa de domingo':''),isFinite(vd)&&(fer||isDomingo(OF.dt))?brl(vd)+' por '+un:'',prox?'conta para a meta da próxima semana':''].filter(Boolean).join(' · ');
+  body=`<div class="chips">${ch(qual==='h','ofDt','h','Hoje')}${ch(qual==='a','ofDt','a','Amanhã')}${ch(qual==='o','ofDt','o','Outra data')}</div>${qual==='o'?`<input type="date" data-of="dt" min="${hoje()}" value="${esc(OF.dt)}" aria-label="Data da oferta">`:''}<div class="small">${esc(nota)}</div>`+(qual==='o'?cont():'')}
+ else if(S===3){if(emp.forma==='bloco'){tit='Quanto tempo de bloco?';body=`<div class="chips">${[...new Set([2,3,3.5,4,4.5,5,6,...(emp.horarios||[]).map(x=>{const[i,f]=String(x).split('-');return Math.round(durMin(i,f)/60*4)/4}),...rotas.filter(r=>r.empresaId===emp.id&&r.bloco).map(r=>Math.round(durMin(r.bloco.inicio,r.bloco.fim)/60*4)/4)].filter(h=>h>0&&h<=12))].sort((x,y)=>x-y).map(h=>ch(OF.h===h,'ofH',h,ofHLabel(h))).join('')}</div>`}
+  else if(emp.forma==='pacote'){tit='Quantos pacotes?';body=`<input inputmode="numeric" data-of="p" value="${esc(OF.p)}" placeholder="100" aria-label="Quantos pacotes">${err}${cont()}`}
+  else{tit='Quantas horas?';body=`<input inputmode="decimal" data-of="hr" value="${esc(OF.hr)}" placeholder="4" aria-label="Quantas horas">${err}${cont()}`}}
+ else if(S===4){if(emp.forma==='bloco'){tit='Qual o valor da oferta?';body=`<label class="f">Valor do bloco de ${ofHLabel(OF.h)} (R$)<input inputmode="decimal" data-of="v" value="${esc(OF.v)}" placeholder="150,00"></label>${err}${cont('Ver resultado')}`}
+  else{const vd=valorDia(emp,OF.dt);tit='Valor por '+un;if(OF.vu===''&&isFinite(vd))OF.vu=fmt2(vd);body=`<label class="f">Valor por ${un} (R$)<input inputmode="decimal" data-of="vu" value="${esc(OF.vu)}" placeholder="0,00"></label><div class="small">${isFinite(vd)?'Do seu cadastro para '+ofDiaTxt(OF.dt)+'. Confirme ou mude se a oferta for diferente.':'Sem valor no cadastro: digite o da oferta.'}</div>${err}${cont('Ver resultado')}`}}
+ else{const x=ofCalc();const terc=emp.forma==='bloco'?ofHLabel(OF.h):emp.forma==='pacote'?num(OF.p)+' pacotes':fmt1(dec(OF.hr)).replace(/,0$/,'')+'h';const val=emp.forma==='bloco'?brl(dec(OF.v)):brl(x?x.vu:dec(OF.vu))+'/'+un;
+  const it=(n,t)=>`<button class="chip" data-act="ofStep" data-v="${n}" aria-label="Editar ${esc(t)}">${esc(t)}</button>`;
+  const med=x&&isFinite(x.st.med)?`<div class="small" style="border-top:1px solid var(--line);padding-top:8px">Sua média: <b>${brl(x.st.med)}/h</b> de lucro nas rotas dos últimos 60 dias, todas as empresas.</div>`:'';
+  body=`<div class="col" style="gap:6px"><div class="small">Toque para editar</div><div class="chips sm">${it(1,emp.nome)}${it(2,ofDiaTxt(OF.dt))}${it(3,terc)}${it(4,val)}</div></div><div id="ofRes">${ofResHtml()}</div>${metaBox(x)}${med}`}
+ const dots=[1,2,3,4].map(i=>`<span style="width:${i===S?18:8}px;height:8px;border-radius:4px;background:${i<=S?'var(--g)':'var(--line)'}"></span>`).join('');
+ $('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Calculadora de ofertas"><div class="sheet col"><div class="row" style="justify-content:space-between;align-items:center"><b style="font:600 18px 'Space Grotesk',sans-serif">Calculadora de ofertas</b>${S<5?`<span class="row" style="gap:4px" aria-label="Passo ${S} de 4">${dots}</span>`:''}</div>
+ ${S<5?`<div style="font-weight:600">${tit}</div>`:''}${body}
+ <div class="row" style="justify-content:space-between">${S>1&&S<5?`<button class="link" data-act="ofVolta">‹ Voltar</button>`:'<span></span>'}<button class="link" data-act="ofFechar">Fechar</button></div></div></div>`;
+ const inp=$('#modal input[data-of]:not([type=date])');if(inp&&S>=3)setTimeout(()=>inp.focus(),50)}
+function ofValida(){const emp=getEmp(OF.empId);if(!emp)return'Escolha a empresa.';
+ if(OF.step===3){if(emp.forma==='pacote'&&!(num(OF.p)>0))return'Digite quantos pacotes.';if(emp.forma!=='pacote'&&emp.forma!=='bloco'&&!(dec(OF.hr)>0))return'Digite quantas horas.'}
+ if(OF.step===4){if(emp.forma==='bloco'&&!(dec(OF.v)>0))return'Digite o valor do bloco.';if(emp.forma!=='bloco'&&!(dec(OF.vu)>0))return'Digite o valor por '+(emp.forma==='pacote'?'pacote':'hora')+'.'}
+ if(OF.step===2&&!(OF.dt>=hoje()))return'Escolha uma data de hoje em diante.';return''}
 function vRotaInicio(){
  if(!empresas.length)return header('Nova rota')+notice()+`<div class="card col"><p style="margin:0">Cadastre primeiro a empresa para quem você faz a rota.</p><a href="#empresa-nova" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Cadastrar empresa</a></div>`;
  const s=startForm||(startForm={empresaId:empresas.length===1?empresas[0].id:'',data:hoje(),estacao:'',inicio:'',fim:'',valor:'',modoPacotes:'carregados',valorUnit:'',modo:cfg.modoReg||'simples'});
@@ -900,7 +925,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.rf&&cur){if(travada(cur))return;cur[t.dataset.rf]=t.value;saveRota(false);passRes();return}
  if(t.dataset.pf){const[k,f]=t.dataset.pf.split('.');PS[k][f]=t.value;if(k==='pg')pgRecExp=false;render();return}
  if(t.dataset.hf){if(t.dataset.hf==='hIni')hIni=t.value;else hFim=t.value;render();return}
- if(t.dataset.of&&OF){OF[t.dataset.of]=t.value;const x=$('#ofRes');if(x)x.innerHTML=ofResHtml();return}
+ if(t.dataset.of&&OF){OF[t.dataset.of]=t.value;if(t.dataset.of==='dt'){OF.vu='';OF.outra=true;ofSheet()}else OF.err='';return}
  if(t.dataset.af&&A){A[t.dataset.af]=t.value;if(t.dataset.af==='trip'){A._tripAuto=false;t.style.borderColor='';t.style.background='';const ti=$('#aTripInfo');if(ti)ti.textContent=''}if(t.dataset.af==='odo'||t.dataset.af==='data')tripAuto();const x=$('#aLit');if(x)x.textContent=litTxt(A);return}
  if(t.dataset.xf&&E){E[t.dataset.xf]=t.value;if(t.dataset.live==='dias'){const x=$('#diasEx');if(x)x.textContent=exPag()}if(t.dataset.live==='cnpj'){const m=cnpjMask(t.value);if(t.value!==m){t.value=m;try{t.setSelectionRange(m.length,m.length)}catch(e){}}E.cnpj=m;const d=soDig(m);if(d.length===14&&cnpjOk(d)&&cnpjInfo.d!==d)cnpjBuscar(d);else cnpjBoxUp()}if(t.dataset.live==='cnpjq'){const raw=t.value;if(/[A-Za-zÀ-ÿ]/.test(raw)){E._q=raw;E.cnpj='';cnpjBoxUp()}else{E._q='';const m=cnpjMask(raw);if(raw!==m){t.value=m;try{t.setSelectionRange(m.length,m.length)}catch(e){}}E.cnpj=m;const d=soDig(m);if(d.length===14&&cnpjOk(d)&&cnpjInfo.d!==d)cnpjBuscar(d);else cnpjBoxUp()}}if(t.dataset.live==='cat'){const x=$('#catBox');if(x)x.innerHTML=catBoxHtml()}return}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.ef&&cur)saveRota(true)});
@@ -1113,10 +1138,16 @@ document.addEventListener('click',async ev=>{if(OF&&ev.target.classList&&ev.targ
  if(a==='anMaisEmp'){anMaisEmp=!anMaisEmp;render();return}
  if(a==='anOpen'){anOpen.has(v)?anOpen.delete(v):anOpen.add(v);render();return}
  if(a==='pgNf'){setPag(b.dataset.id,{nfEnviada:true,nfData:hoje()});return}
- if(a==='ofAbrir'){const e0=getEmp(startForm?.empresaId)||empresas.find(e=>e.forma==='bloco')||empresas[0];OF={empId:e0?.id,v:'',h:3.5,p:'',hr:'',vu:''};uso('acoes','valeApena');ofSheet();return}
- if(a==='ofEmp'){OF.empId=v;ofSheet();return}
- if(a==='ofH'){OF.h=parseFloat(v);ofSheet();return}
- if(a==='ofNr'){const G=metaGuia(OF.nr);if(G&&!G.batida){OF.nr=Math.max(1,Math.min(14,G.rest+parseInt(v,10)))}ofSheet();return}
+ if(a==='dicaSem'){dicaSem=dicaSem==='esta'?null:'esta';render();return}
+ if(a==='ofAbrir'){const e0=getEmp(startForm?.empresaId)||empresas.find(e=>e.forma==='bloco')||empresas[0];const px=v==='prox';OF={empId:e0?.id,step:1,dt:px?addDias(hoje(),1):hoje(),v:'',h:3.5,p:'',hr:'',vu:'',exp:false,err:''};uso('acoes','valeApena');ofSheet();return}
+ if(a==='ofEmp'){if(OF.empId!==v){OF.vu='';OF.p='';OF.hr='';OF.v='';OF.fim=false}OF.empId=v;OF.err='';OF.step=OF.fim?5:2;ofSheet();return}
+ if(a==='ofDt'){const d=v==='h'?hoje():v==='a'?addDias(hoje(),1):OF.dt;if(d!==OF.dt)OF.vu='';OF.dt=d;OF.outra=v==='o';if(v!=='o')OF.step=OF.fim?5:3;ofSheet();return}
+ if(a==='ofH'){OF.h=parseFloat(v);OF.step=OF.fim?5:4;ofSheet();return}
+ if(a==='ofCont'){const er=ofValida();OF.err=er;if(!er){OF.step=OF.step>=4||OF.fim?5:OF.step+1;if(OF.step===5)OF.fim=true}ofSheet();return}
+ if(a==='ofVolta'){OF.err='';OF.step=Math.max(1,OF.step-1);ofSheet();return}
+ if(a==='ofStep'){OF.err='';OF.step=parseInt(v,10);ofSheet();return}
+ if(a==='ofExp'){OF.exp=!OF.exp;ofSheet();return}
+ if(a==='ofNr'){const G=metaGuia(OF.nr,OF.dt);if(G&&!G.batida){OF.nr=Math.max(1,Math.min(14,G.rest+parseInt(v,10)))}ofSheet();return}
  if(a==='ofFechar'){$('#modal').innerHTML='';OF=null;return}
  if(a==='pgAbrir'){pgAbrir(b.dataset.id);return}
  if(a==='pgDiaSet'){const i=$('#pgDia');if(i)i.value=v;const e=$('#pgErr');if(e)e.textContent='';return}
