@@ -586,7 +586,7 @@ function ofSheet(){const emp=getEmp(OF.empId);const ch=(on,act,v,lb)=>`<button c
  else if(S===2){tit='Para quando?';const am=addDias(hoje(),1);const qual=OF.dt===hoje()?'h':OF.dt===am&&!OF.outra?'a':'o';
   const prox=OF.dt>periodo('semana')[1];const vd=emp&&emp.forma!=='bloco'?valorDia(emp,OF.dt):NaN;const fer=emp&&emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===OF.dt);
   const nota=[ofDiaTxt(OF.dt),fer?'feriado':(isDomingo(OF.dt)&&emp&&isFinite(dec(emp.valorDomingo))&&emp.forma!=='bloco'?'tarifa de domingo':''),isFinite(vd)&&(fer||isDomingo(OF.dt))?brl(vd)+' por '+un:'',prox?'conta para a meta da próxima semana':''].filter(Boolean).join(' · ');
-  body=`<div class="chips">${ch(qual==='h','ofDt','h','Hoje')}${ch(qual==='a','ofDt','a','Amanhã')}${ch(qual==='o','ofDt','o','Outra data')}</div>${qual==='o'?`<input type="date" data-of="dt" min="${hoje()}" value="${esc(OF.dt)}" aria-label="Data da oferta">`:''}<div class="small">${esc(nota)}</div>`+(qual==='o'?cont():'')}
+  body=`<div class="chips">${ch(qual==='h','ofDt','h','Hoje')}${ch(qual==='a','ofDt','a','Amanhã')}${ch(qual==='o','ofDt','o','Outra data')}</div>${qual==='o'?`<input type="date" data-of="dt" min="${hoje()}" value="${esc(OF.dt)}" aria-label="Data da oferta">`:''}<div class="small">${esc(nota)}</div>${err}`+cont()}
  else if(S===3){if(emp.forma==='bloco'){tit='Quanto tempo de bloco?';body=`<div class="chips">${[...new Set([2,3,3.5,4,4.5,5,6,...(emp.horarios||[]).map(x=>{const[i,f]=String(x).split('-');return Math.round(durMin(i,f)/60*4)/4}),...rotas.filter(r=>r.empresaId===emp.id&&r.bloco).map(r=>Math.round(durMin(r.bloco.inicio,r.bloco.fim)/60*4)/4)].filter(h=>h>0&&h<=12))].sort((x,y)=>x-y).map(h=>ch(OF.h===h,'ofH',h,ofHLabel(h))).join('')}</div>`}
   else if(emp.forma==='pacote'){tit='Quantos pacotes?';body=`<input inputmode="numeric" data-of="p" value="${esc(OF.p)}" placeholder="100" aria-label="Quantos pacotes">${err}${cont()}`}
   else{tit='Quantas horas?';body=`<input inputmode="decimal" data-of="hr" value="${esc(OF.hr)}" placeholder="4" aria-label="Quantas horas">${err}${cont()}`}}
@@ -1141,7 +1141,7 @@ document.addEventListener('click',async ev=>{if(OF&&ev.target.classList&&ev.targ
  if(a==='dicaSem'){dicaSem=dicaSem==='esta'?null:'esta';render();return}
  if(a==='ofAbrir'){const e0=getEmp(startForm?.empresaId)||empresas.find(e=>e.forma==='bloco')||empresas[0];const px=v==='prox';OF={empId:e0?.id,step:1,dt:px?addDias(hoje(),1):hoje(),v:'',h:3.5,p:'',hr:'',vu:'',exp:false,err:''};uso('acoes','valeApena');ofSheet();return}
  if(a==='ofEmp'){if(OF.empId!==v){OF.vu='';OF.p='';OF.hr='';OF.v='';OF.fim=false}OF.empId=v;OF.err='';OF.step=OF.fim?5:2;ofSheet();return}
- if(a==='ofDt'){const d=v==='h'?hoje():v==='a'?addDias(hoje(),1):OF.dt;if(d!==OF.dt)OF.vu='';OF.dt=d;OF.outra=v==='o';if(v!=='o')OF.step=OF.fim?5:3;ofSheet();return}
+ if(a==='ofDt'){const d=v==='h'?hoje():v==='a'?addDias(hoje(),1):OF.dt;if(d!==OF.dt)OF.vu='';OF.dt=d;OF.outra=v==='o';ofSheet();return}
  if(a==='ofH'){OF.h=parseFloat(v);OF.step=OF.fim?5:4;ofSheet();return}
  if(a==='ofCont'){const er=ofValida();OF.err=er;if(!er){OF.step=OF.step>=4||OF.fim?5:OF.step+1;if(OF.step===5)OF.fim=true}ofSheet();return}
  if(a==='ofVolta'){OF.err='';OF.step=Math.max(1,OF.step-1);ofSheet();return}
