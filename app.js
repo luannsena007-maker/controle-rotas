@@ -583,7 +583,7 @@ function ofSheet(){const emp=getEmp(OF.empId);const ch=(on,act,v,lb)=>`<button c
  const err=OF.err?`<div class="small" style="color:#8C2B22">${esc(OF.err)}</div>`:'';
  const cont=(lb)=>`<button class="btn" data-act="ofCont">${lb||'Continuar'}</button>`;
  if(S===1){tit='Para qual empresa é a oferta?';body=`<div class="chips">${empresas.map(e=>ch(e.id===OF.empId,'ofEmp',e.id,e.nome)).join('')}</div>`}
- else if(S===2){tit='Para quando?';const am=addDias(hoje(),1);const qual=OF.dt===hoje()?'h':OF.dt===am&&!OF.outra?'a':'o';
+ else if(S===2){tit='Para quando?';const am=addDias(hoje(),1);const qual=OF.outra?'o':OF.dt===hoje()?'h':OF.dt===am?'a':'o';
   const prox=OF.dt>periodo('semana')[1];const vd=emp&&emp.forma!=='bloco'?valorDia(emp,OF.dt):NaN;const fer=emp&&emp.feriadosAtivo&&(emp.feriados||[]).some(f=>f.data===OF.dt);
   const nota=[ofDiaTxt(OF.dt),fer?'feriado':(isDomingo(OF.dt)&&emp&&isFinite(dec(emp.valorDomingo))&&emp.forma!=='bloco'?'tarifa de domingo':''),isFinite(vd)&&(fer||isDomingo(OF.dt))?brl(vd)+' por '+un:'',prox?'conta para a meta da próxima semana':''].filter(Boolean).join(' · ');
   body=`<div class="chips">${ch(qual==='h','ofDt','h','Hoje')}${ch(qual==='a','ofDt','a','Amanhã')}${ch(qual==='o','ofDt','o','Outra data')}</div>${qual==='o'?`<input type="date" data-of="dt" min="${hoje()}" value="${esc(OF.dt)}" aria-label="Data da oferta">`:''}<div class="small">${esc(nota)}</div>${err}`+cont()}
