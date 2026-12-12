@@ -612,7 +612,7 @@ function vRotaInicio(){
  if(emp){
   if(emp.forma==='bloco'){const est=emp.estacoes||[],hor=emp.horarios||[];const d=durMin(s.inicio,s.fim),vh=dec(s.valor)/(d/60);
    extra=`<div class="small">Copie da oferta: estação, horário e valor</div>
-   <div class="col" style="gap:6px"><div class="small">Estação de carregamento</div>${chipsSm(est,s.estacao,'sEst','estacao',s._novaEst,'Nova estação (ex.: DBS7)','sf')}</div>
+   <div class="col" style="gap:6px"><div class="small">Estação de carregamento</div>${chipsSm(est,s.estacao,'sEst','estacao',s._novaEst,'Nova estação (ex.: Base Norte)','sf')}</div>
    <div class="col" style="gap:6px"><div class="small">Horário do bloco</div>${chipsSm(hor,s.inicio&&s.fim?s.inicio+'-'+s.fim:'','sHor','',s._novoHor||!hor.length,'','sf',x=>x.replace('-','–'))}</div>
    ${(s._novoHor||!hor.length)?`<div class="grid2"><label class="f">Início<input type="time" value="${esc(s.inicio)}" data-sf="inicio"></label><label class="f">Fim<input type="time" value="${esc(s.fim)}" data-sf="fim"></label></div>`:''}
    <label class="f">Valor da oferta (R$)<input inputmode="decimal" placeholder="156,00" value="${esc(s.valor)}" data-sf="valor"></label>
@@ -766,9 +766,9 @@ function vEmpresa(){
  ${E._colar?`<div class="card col" id="colarBox" style="background:var(--soft)"><div class="row"><b style="flex:1;font-size:14px">Preencher com a mensagem da transportadora</b>${info('colar','colar mensagem')}</div>${tip('colar')}
  <textarea id="colarTxt" placeholder="Cole aqui a mensagem com valores, ciclo de pagamento e nota fiscal"></textarea>
  <button class="btn2" data-act="colar" id="colarBtn">Preencher automaticamente</button><div id="colarMsg" class="small"></div><button class="link" data-act="xtoggle" data-k="_colar" style="align-self:center">Fechar</button></div>`:``}
- <div id="catBox">${catBoxHtml()}</div>${(cnpjAuto(),'')}<div class="card col">${fi('nome','Nome da empresa *','placeholder="JT Express" data-live="cat"')}
+ <div id="catBox">${catBoxHtml()}</div>${(cnpjAuto(),'')}<div class="card col">${fi('nome','Nome da empresa *','placeholder="Ex.: Transportes Exemplo" data-live="cat"')}
  <div class="col" style="gap:6px"><div class="row" style="gap:6px;font-size:12px;color:var(--mute)">Forma de pagamento * ${info('forma','forma de pagamento')}</div>${tip('forma')}<div class="seg">${forma('pacote','Pacote')}${forma('hora','Hora')}${forma('bloco','Bloco')}</div></div>
- ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="row small" style="gap:6px">Blocos de horas mais usados ${info('blocosH','blocos de horas')}</div>${chipList('horasBlocos','4','h',true)}</div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações de carregamento (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: DBS7)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
+ ${E.forma!=='bloco'?`<div class="grid2">${fi('valorSemana','Seg a sáb (R$)','inputmode="decimal"')}${fi('valorDomingo','Domingo (R$)','inputmode="decimal"')}</div>${E.forma==='hora'?`<div class="col" style="gap:6px"><div class="row small" style="gap:6px">Blocos de horas mais usados ${info('blocosH','blocos de horas')}</div>${chipList('horasBlocos','4','h',true)}</div>`:''}`:`<div class="col" style="gap:6px"><div class="small">Estações de carregamento (a distância de casa é opcional)</div>${chipList('estacoes','Nova estação (ex.: Base Norte)')}<div class="small">Horários de bloco mais usados</div>${chipList('horarios','19:00-22:30')}<div class="small">O valor do bloco é digitado a cada rota.</div></div>`}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Pagamento de feriados válidos ${info('fer','feriados')}</span>${tg('feriadosAtivo',!!E.feriadosAtivo)}</div>${tip('fer')}
  ${E.feriadosAtivo?calHtml():''}
  <div class="row" style="min-height:44px"><span style="flex:1;font-size:14px" class="row">Auxílio combustível ${info('aux','auxílio combustível')}</span>${tg('auxAtivo',!!E.auxAtivo)}</div>${tip('aux')}
@@ -801,16 +801,6 @@ function calHtml(){const d=calMes||(calMes=new Date(new Date().getFullYear(),new
  ${calSel.size?`<div class="row" style="background:var(--gbg);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:13px;color:var(--g2)">${calSel.size} data${calSel.size>1?'s':''} · valor ${E.forma==='hora'?'da hora':E.forma==='bloco'?'(bloco: só referência)':'por pacote'}</span><input id="calVal" inputmode="decimal" value="${esc(E.valorDomingo||'')}" style="width:80px;height:38px"><button class="btn2" data-act="calAplicar" style="background:var(--g);color:#fff;border:0">Aplicar</button></div>`:'<div class="small">Toque nos feriados válidos (pode marcar vários). Toque de novo para desmarcar.</div>'}
  ${lista.length?`<div class="chips">${lista.map(f=>`<button class="chip" data-act="ferRm" data-d="${esc(f.data)}" aria-label="Remover feriado ${esc(dataBR(f.data))}">${esc(dataBR(f.data).slice(0,5))} · ${brl(dec(f.valor))} ✕</button>`).join('')}</div>`:''}</div>`}
 // ---------- AJUSTES
-let impData=null,impBusy=false,impDone=0;
-if(false)fetch('import.json').then(r=>r.ok?r.json():null).then(d=>{impData=d;if(view==='ajustes')render()}).catch(()=>{});
-function impFalta(){if(!impData)return 0;const ids=new Set(rotas.map(r=>r.id)),ia=new Set(abast.map(a=>a.id)),ie=new Set(empresas.map(e=>e.id));return impData.rotas.filter(r=>!ids.has(r.id)).length+impData.abast.filter(a=>!ia.has(a.id)).length+impData.empresas.filter(e=>!ie.has(e.id)).length}
-function impTxt(){if(!impData)return'Nenhum histórico para importar.';if(impBusy)return'Importando… '+impDone+' registros salvos.';const f=impFalta();return f?'Rotas da FiveStar, Amazon Flex e D&N e abastecimentos de abr a nov/2026 tirados da sua planilha. Os dias que já estão no app não são duplicados.':'Histórico da planilha já importado: '+impData.rotas.length+' rotas e '+impData.abast.length+' abastecimentos.'}
-async function importar(){if(!base||impBusy||!impData)return;impBusy=true;impDone=0;render();
- const ie=new Set(empresas.map(e=>e.id)),ids=new Set(rotas.map(r=>r.id)),ia=new Set(abast.map(a=>a.id));
- const jobs=[...impData.empresas.filter(e=>!ie.has(e.id)).map(e=>[empRef(e.id),e]),...impData.rotas.filter(r=>!ids.has(r.id)).map(r=>[rotaRef(r.id),r]),...impData.abast.filter(a=>!ia.has(a.id)).map(a=>[base.collection('abast').doc(a.id),a])];
- let erro=false;for(const[ref,dt] of jobs){try{await ref.set(dt);impDone++;const col=ref.path.split('/app/')[1].split('/')[0];const arr=col==='rotas'?rotas:col==='abast'?abast:empresas;if(!arr.some(x=>x.id===dt.id))arr.push(dt);if(impDone%10===0){const m=$('#impMsg');if(m)m.textContent='Importando… '+impDone+' de '+jobs.length}}catch(e){erro=true;break}}
- const amz=empresas.find(e=>e.nome==='Amazon Flex');if(amz&&impData.amz&&!erro){const e2=JSON.parse(JSON.stringify(amz));e2.regioes=[...new Set([...(e2.regioes||[]),...(impData.amz.regA||[])])];e2.estacoes=[...new Set([...(e2.estacoes||[]),...(impData.amz.estA||[])])];await saveEmp(e2)}
- impBusy=false;render();const m=$('#impMsg');if(m)m.textContent=erro?'A importação parou no meio ('+impDone+' salvos). Toque de novo para continuar.':'Pronto: '+impDone+' registros importados.'}
 function combCard(){const M=modoV(),U=UN(M);if(M.zero)return`<div class="card col"><b>Combustível</b><div class="small">Bicicleta comum não gasta combustível: o custo das rotas fica R$ 0,00 e o lucro é igual ao ganho.</div></div>`;const fu=fuelAt(hoje());const calcOk=fu.fonte==='abast'||fu.fonte==='est';const velho=fu.last&&fu.dias>FUEL_VELHO;
  const head=`<div class="row" style="gap:6px"><b style="flex:1">${U.card}</b>${info('cons','consumo')}</div>${tip('cons')}`;
  if(!M.bike&&calcOk&&!velho)return`<div class="card col">${head}<div class="grid2"><div><div class="small" style="margin-bottom:6px">Consumo médio (${U.cons})</div><div style="border-radius:10px;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--gbg);color:var(--g2);font-weight:600">${fmt1(fu.consumo)}</div></div><div><div class="small" style="margin-bottom:6px">${U.preco} (R$)</div><div style="border-radius:10px;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--gbg);color:var(--g2);font-weight:600">${fmt2(fu.preco)}</div></div></div>
@@ -1097,7 +1087,6 @@ document.addEventListener('click',async ev=>{if(OF&&ev.target.classList&&ev.targ
  if(a==='histTog'){histOpen=!histOpen;render();return}
  if(a==='anModo'){anModo=v;render();return}
  if(a==='anMais'){anMais=!anMais;render();return}
- if(a==='importar'){importar();return}
  if(a==='baixarJson'){baixarJson();return}
  if(a==='enviarJson'){envAbrir();return}
  if(a==='envOk'){$('#modal').innerHTML='';enviarJson();return}
