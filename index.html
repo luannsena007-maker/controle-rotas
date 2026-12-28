@@ -77,6 +77,9 @@ nav.tabs a.on{color:var(--g);font-weight:600}
 .cal button.on{background:var(--g);color:#fff;font-weight:600}.cal .h{font-size:10px;color:var(--mute);padding:2px 0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .sheet{background:var(--card);border-radius:18px 18px 0 0;padding:18px;width:100%;max-width:520px}
+.segOn{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}.segBar{position:absolute;left:0;top:0;bottom:0;width:0;background:currentColor;opacity:.28;pointer-events:none}
+.btn,.btn2,.link{-webkit-touch-callout:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#segDica{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2C2C2A;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;max-width:496px;margin:0 auto}#segDica[hidden]{display:none}
 .saved{font-size:12px;color:var(--g)}.err{color:var(--r);font-size:13px}
 .big{font-size:34px;line-height:1.1}
 @media (prefers-reduced-motion:no-preference){.card{animation:in .18s ease-out}
@@ -91,6 +94,6 @@ body.fixo .card{animation:none}@keyframes in{from{opacity:.4;transform:translate
 <a href="#abastecimento" data-t="abastecimento"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 7h5v4H7z"/></svg>Combustível</a>
 </nav>
 <div id="modal"></div>
-<script src="app.js?v=83"></script>
+<script src="app.js?v=84"></script>
 </body>
 </html>
